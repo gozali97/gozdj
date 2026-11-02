@@ -4,7 +4,6 @@ package yt
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -20,7 +19,7 @@ var (
 	ErrNotFound    = errors.New("playlist not found or private")
 	ErrUpstream    = errors.New("youtube did not answer in a usable way")
 	videoIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
-	playlistIDRe   = regexp.MustCompile(`^[A-Z]{2}[A-Za-z0-9_-]{10,}$`)
+	playlistIDRe   = regexp.MustCompile(`^(?:PL|RD|UU|LL|FL|OLAK)[A-Za-z0-9_-]{8,}$`)
 	videoInText    = regexp.MustCompile(`(?:v=|youtu\.be/|/shorts/|/embed/|/live/|/v/)([A-Za-z0-9_-]{11})`)
 	listInText     = regexp.MustCompile(`[?&]list=([A-Za-z0-9_-]+)`)
 	initialDataRe  = regexp.MustCompile(`(?s)ytInitialData"?\s*=\s*`)
@@ -153,7 +152,7 @@ func ParsePlaylistID(raw string) (string, bool) {
 		return match[1], true
 	}
 	if parsed, err := url.Parse(withScheme(text)); err == nil {
-		if id := parsed.Query().Get("list"); playlistIDRe.MatchString(id) {
+		if id := parsed.Query().Get("list"); id != "" && (playlistIDRe.MatchString(id) || len(id) >= 12) {
 			return id, true
 		}
 	}
@@ -374,9 +373,14 @@ func scanPage(document string) ([]Item, []string) {
 		_ = consumeValue(decoder, sink)
 	}
 	if len(sink.items) == 0 {
-		// Fallback for older layouts where ytInitialData is not present.
-		for _, match := range regexp.MustCompile(`"videoId":"([A-Za-z0-9_-]{11})"`).FindAllStringSubmatch(document, 60) {
-			sink.items = append(sink.items, Item{VideoID: match[1], Title: "YouTube video", ThumbnailURL: Thumb(match[1])})
+		// Fallback: extract unique video IDs
+		seen := make(map[string]bool)
+		for _, match := range regexp.MustCompile(`"videoId":"([A-Za-z0-9_-]{11})"`).FindAllStringSubmatch(document, 100) {
+			id := match[1]
+			if !seen[id] {
+				seen[id] = true
+				sink.items = append(sink.items, Item{VideoID: id, Title: "YouTube video", ThumbnailURL: Thumb(id)})
+			}
 		}
 	}
 	return sink.items, sink.tokens
@@ -543,9 +547,4 @@ func decodeItem(raw json.RawMessage, kind string) (Item, bool) {
 		item.AuthorName = strings.TrimSpace(payload.LongBylineText.Runs[0].Text)
 	}
 	return item, true
-}
-
-// Describe is a small helper used by logs and tests.
-func Describe(item Item) string {
-	return fmt.Sprintf("%s (%s)", item.Title, item.VideoID)
 }

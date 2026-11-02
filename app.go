@@ -2,23 +2,22 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
+	"log"
 	"sync"
 
 	"djx/internal/bridge"
+	"djx/internal/db"
 	"djx/internal/yt"
 )
 
 // Track is one queue row. Field names mirror the frontend model.
 type Track struct {
-	ID           string `json:"id"`
-	VideoID      string `json:"videoId"`
-	Title        string `json:"title"`
-	AuthorName   string `json:"authorName"`
-	ThumbnailURL string `json:"thumbnailUrl"`
+	ID           string  `json:"id"`
+	VideoID      string  `json:"videoId"`
+	Title        string  `json:"title"`
+	AuthorName   string  `json:"authorName"`
+	ThumbnailURL string  `json:"thumbnailUrl"`
 	StartSeconds float64 `json:"startSeconds"`
 }
 
@@ -27,14 +26,17 @@ type App struct {
 	ctx    context.Context
 	yt     *yt.Client
 	bridge *bridge.Server
+	db     *db.Store
 	mu     sync.Mutex
-	queue  []Track
-	loaded bool
 }
 
 // NewApp builds the backend.
 func NewApp() *App {
-	return &App{yt: yt.New(), queue: []Track{}}
+	store, err := db.Open()
+	if err != nil {
+		log.Printf("sqlite open failed: %v", err)
+	}
+	return &App{yt: yt.New(), db: store}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -57,84 +59,61 @@ func (a *App) PlaylistItems(rawURL string) (*yt.Playlist, error) {
 	return a.yt.PlaylistItems(rawURL)
 }
 
-func (a *App) queuePath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	full := filepath.Join(dir, "gozStudio")
-	if err := os.MkdirAll(full, 0o755); err != nil {
-		return "", err
-	}
-	return filepath.Join(full, "queue.json"), nil
-}
-
-// LoadQueue returns the queue saved on disk, if any.
+// LoadQueue returns the playlist stored in SQLite database.
 func (a *App) LoadQueue() ([]Track, error) {
-	a.mu.Lock()
-	if a.loaded {
-		out := append([]Track{}, a.queue...)
-		a.mu.Unlock()
-		return out, nil
+	if a.db == nil {
+		return []Track{}, nil
 	}
-	a.mu.Unlock()
-
-	path, err := a.queuePath()
+	records, err := a.db.GetAll()
 	if err != nil {
-		return []Track{}, nil
+		return nil, err
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return []Track{}, nil
+	out := make([]Track, len(records))
+	for i, r := range records {
+		out[i] = Track{
+			ID:           r.ID,
+			VideoID:      r.VideoID,
+			Title:        r.Title,
+			AuthorName:   r.AuthorName,
+			ThumbnailURL: r.ThumbnailURL,
+			StartSeconds: r.StartSeconds,
+		}
 	}
-	var stored []Track
-	if err := json.Unmarshal(raw, &stored); err != nil {
-		return []Track{}, nil
-	}
-	if stored == nil {
-		stored = []Track{}
-	}
-
-	a.mu.Lock()
-	a.queue = stored
-	a.loaded = true
-	out := append([]Track{}, a.queue...)
-	a.mu.Unlock()
 	return out, nil
 }
 
-// SaveQueue writes the queue to disk. Returns the file it used.
+// SaveQueue writes the whole playlist atomically to SQLite database.
 func (a *App) SaveQueue(items []Track) (string, error) {
+	if a.db == nil {
+		return "", errors.New("database not available")
+	}
 	if len(items) > 5000 {
 		return "", errors.New("queue too long")
 	}
-	path, err := a.queuePath()
-	if err != nil {
-		return "", err
-	}
-	if items == nil {
-		items = []Track{}
-	}
-	raw, err := json.MarshalIndent(items, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
-		return "", err
+
+	records := make([]db.TrackRecord, len(items))
+	for i, item := range items {
+		records[i] = db.TrackRecord{
+			ID:           item.ID,
+			VideoID:      item.VideoID,
+			Title:        item.Title,
+			AuthorName:   item.AuthorName,
+			ThumbnailURL: item.ThumbnailURL,
+			StartSeconds: item.StartSeconds,
+			Position:     i,
+		}
 	}
 
-	a.mu.Lock()
-	a.queue = append([]Track{}, items...)
-	a.loaded = true
-	a.mu.Unlock()
-	return path, nil
+	if err := a.db.ReplaceAll(records); err != nil {
+		return "", err
+	}
+	return a.db.Path(), nil
 }
 
 // QueueFile is shown in the About panel so the user knows where data lives.
 func (a *App) QueueFile() string {
-	path, err := a.queuePath()
-	if err != nil {
+	if a.db == nil {
 		return ""
 	}
-	return path
+	return a.db.Path()
 }

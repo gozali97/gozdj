@@ -45,6 +45,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
 
   itemsRef.current = items
 
+  // Load playlist from SQLite on startup
   useEffect(() => {
     if (hydrated.current) return
     hydrated.current = true
@@ -56,11 +57,12 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
       .catch(() => undefined)
   }, [])
 
+  // Auto-sync entire playlist to SQLite whenever items change
   useEffect(() => {
     if (!hydrated.current) return
     const timer = window.setTimeout(() => {
       void api.saveQueue(items).catch(() => undefined)
-    }, 400)
+    }, 300)
     return () => window.clearTimeout(timer)
   }, [items])
 
@@ -87,9 +89,8 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
       setBusy(true)
       try {
         const result = await api.playlistItems(raw)
-        if (!result || result.items.length === 0) {
-          setMessage('Playlist has no playable videos.')
-          return true
+        if (!result || !result.items || result.items.length === 0) {
+          return false
         }
         const known = new Set(itemsRef.current.map((item) => item.videoId))
         const fresh = result.items
@@ -109,8 +110,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         setInput('')
         return true
       } catch (error) {
-        setMessage('Could not load YouTube playlist.')
-        return true
+        return false
       } finally {
         setBusy(false)
       }
@@ -132,7 +132,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         track.thumbnailUrl = meta.thumbnailUrl || track.thumbnailUrl
       }
     } catch {
-      /* keep fallback title */
+      /* use fallback title */
     } finally {
       setBusy(false)
     }
@@ -141,22 +141,56 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
     return true
   }, [])
 
+  // Smart URL processor: Handles single videos, playlists, and watch?v=...&list=... links
   const submit = useCallback(
     async (raw?: string) => {
       const value = (raw ?? input).trim()
       if (!value) return
-      if (parsePlaylistId(value)) {
-        await addPlaylist(value)
+      setMessage(null)
+
+      // 1. If it has a video id, prioritize adding the single video immediately
+      //    (especially for URLs like watch?v=ABC&list=RD...)
+      const videoId = parseVideoId(value)
+      const isPurePlaylist = value.includes('/playlist') || (parsePlaylistId(value) && !videoId)
+
+      if (isPurePlaylist) {
+        const ok = await addPlaylist(value)
+        if (!ok) {
+          // If playlist fails, check if single video can be extracted
+          if (videoId) {
+            await addVideo(value)
+          } else {
+            setMessage('Could not load YouTube playlist.')
+          }
+        }
         return
       }
-      if (parseVideoId(value)) {
+
+      if (videoId) {
         await addVideo(value)
         return
       }
+
+      if (parsePlaylistId(value)) {
+        const ok = await addPlaylist(value)
+        if (!ok) setMessage('Could not load YouTube playlist.')
+        return
+      }
+
       setMessage('Paste a YouTube video or playlist URL.')
     },
     [addPlaylist, addVideo, input],
   )
+
+  // Direct paste handler: automatically triggers addition without having to click Add
+  const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    const raw = event.clipboardData.getData('text/plain').trim()
+    if (raw && (parseVideoId(raw) || parsePlaylistId(raw))) {
+      event.preventDefault()
+      setInput('')
+      void submit(raw)
+    }
+  }
 
   const move = (index: number, delta: number) => {
     const target = index + delta
@@ -219,7 +253,12 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-cyan-950/70 bg-slate-900/60 p-2 sm:p-3 shadow-lg">
         <div className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[10px] font-bold tracking-[0.3em] text-cyan-400 sm:text-xs">OCEAN PLAYLIST</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[10px] font-bold tracking-[0.3em] text-cyan-400 sm:text-xs">OCEAN PLAYLIST</h2>
+            <span className="rounded bg-slate-950 px-1.5 py-0.2 font-mono text-[8px] text-cyan-300/80 border border-cyan-900/50">
+              SQLite Saved ({items.length})
+            </span>
+          </div>
           <span className="flex items-center gap-1.5 rounded-md border border-dashed border-cyan-500/40 bg-cyan-950/40 px-2 py-0.5 text-[10px] leading-tight text-cyan-200">
             <svg className="h-3.5 w-3.5 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 3v6M9 6l3-3 3 3M7 14h10M12 21v-6M9 18l3 3 3-3" />
@@ -233,18 +272,11 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
             type="text"
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            onPaste={(event) => {
-              const raw = event.clipboardData.getData('text/plain').trim()
-              if (raw && (parseVideoId(raw) || parsePlaylistId(raw))) {
-                event.preventDefault()
-                setInput('')
-                void submit(raw)
-              }
-            }}
+            onPaste={handlePaste}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !busy) void submit()
             }}
-            placeholder="Paste a YouTube URL or playlist"
+            placeholder="Paste a YouTube URL or playlist (auto-adds on paste)"
             disabled={busy}
             className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/40"
           />
@@ -263,7 +295,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         <ul className="scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pr-0.5">
           {items.length === 0 ? (
             <li className="rounded-lg border border-dashed border-cyan-950/80 bg-slate-950/40 py-5 text-center text-[10px] text-slate-500">
-              Playlist empty: paste songs above, then drag or use A / B buttons to load a deck.
+              Playlist empty: paste a song or playlist link above to save into SQLite.
             </li>
           ) : (
             items.map((item, index) => (
