@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DJX deck bridge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #host { position: absolute; inset: 0; }
+  #host iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #boot { position: absolute; inset: 0; display: flex; align-items: center;
+          justify-content: center; color: #52525b; font: 11px/1.4 system-ui, sans-serif;
+          letter-spacing: .18em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<div id="boot">initialising deck</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var deck = params.get('deck') || 'A';
+  var player = null;
+  var ready = false;
+  var currentVideo = null;
+  var lastPlaying = false;
+  var tickTimer = null;
+  var apiRequested = false;
+
+  function post(type, payload) {
+    var message = Object.assign({ __djx: true, deck: deck, type: type }, payload || {});
+    try {
+      parent.postMessage(message, '*');
+    } catch (err) {
+      /* parent gone, nothing to do */
+    }
+  }
+
+  function bootLabel(text) {
+    var el = document.getElementById('boot');
+    if (el) el.textContent = text;
+  }
+
+  function describeError(code) {
+    if (code === 2) return 'Invalid YouTube video id.';
+    if (code === 5) return 'This video could not be loaded by the embedded player.';
+    if (code === 100) return 'This video was not found.';
+    if (code === 101 || code === 150) return 'This video blocks embedding. Pick another upload.';
+    if (code === 153) return 'YouTube refused the referrer for this frame.';
+    return 'YouTube could not play this video.';
+  }
+
+  function startTicking() {
+    if (tickTimer) return;
+    tickTimer = setInterval(function () {
+      if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
+      var time = 0;
+      var duration = 0;
+      try {
+        time = player.getCurrentTime() || 0;
+        duration = player.getDuration() || 0;
+      } catch (err) {
+        return;
+      }
+      if (typeof time !== 'number' || !isFinite(time)) time = 0;
+      if (typeof duration !== 'number' || !isFinite(duration)) duration = 0;
+      post('tick', { time: time, duration: duration });
+    }, 250);
+  }
+
+  function onStateChange(event) {
+    var states = (window.YT && window.YT.PlayerState) || {};
+    var playing = event.data === states.PLAYING;
+    var ended = event.data === states.ENDED;
+    if (playing !== lastPlaying || ended) {
+      lastPlaying = playing;
+      post('state', { playing: playing, ended: ended });
+    } else if (event.data === states.ENDED) {
+      post('state', { playing: false, ended: true });
+    }
+  }
+
+  function buildPlayer() {
+    var host = document.getElementById('host');
+    var holder = document.createElement('div');
+    holder.id = 'player-' + deck;
+    host.appendChild(holder);
+    var bootNode = document.getElementById('boot');
+    if (bootNode && bootNode.parentNode) bootNode.parentNode.removeChild(bootNode);
+
+    player = new window.YT.Player(holder, {
+      host: 'https://www.youtube.com',
+      width: '100%',
+      height: '100%',
+      playerVars: {
+        modestbranding: 1,
+        rel: 0,
+        playsinline: 1,
+        enablejsapi: 1,
+        origin: location.origin,
+        autohide: 1
+      },
+      events: {
+        onReady: function () {
+          ready = true;
+          try { player.setVolume(0); } catch (err) {}
+          post('ready', {});
+          startTicking();
+        },
+        onStateChange: onStateChange,
+        onError: function (event) {
+          post('error', { code: event.data, message: describeError(event.data) });
+        }
+      }
+    });
+  }
+
+  function loadApi() {
+    if (apiRequested) return;
+    apiRequested = true;
+    bootLabel('loading player');
+    window.onYouTubeIframeAPIReady = buildPlayer;
+    var script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = function () {
+      post('error', { code: 0, message: 'Could not reach youtube.com for the player script.' });
+      bootLabel('player unavailable');
+    };
+    document.head.appendChild(script);
+  }
+
+  function applyCommand(message) {
+    if (!ready || !player) return;
+    try {
+      switch (message.cmd) {
+        case 'load':
+          if (!message.videoId) return;
+          currentVideo = message.videoId;
+          player.cueVideoById({ videoId: message.videoId, startSeconds: message.start || 0 });
+          break;
+        case 'play':
+          player.playVideo();
+          break;
+        case 'pause':
+          player.pauseVideo();
+          break;
+        case 'volume':
+          player.setVolume(Math.round(Math.max(0, Math.min(1, message.value)) * 100));
+          break;
+        case 'seek':
+          player.seekTo(Math.max(0, message.seconds || 0), true);
+          break;
+        case 'query':
+          if (typeof player.getCurrentTime === 'function') {
+            post('tick', {
+              time: player.getCurrentTime() || 0,
+              duration: player.getDuration() || 0
+            });
+          }
+          break;
+        case 'ping':
+          post('ready', {});
+          break;
+        default:
+          break;
+      }
+    } catch (err) {
+      post('error', { code: 0, message: 'Player command failed: ' + (err && err.message ? err.message : 'unknown') });
+    }
+  }
+
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.__djxCmd !== true) return;
+    if (data.videoId && ready && data.cmd === 'load') {
+      applyCommand(data);
+      return;
+    }
+    applyCommand(data);
+  });
+
+  loadApi();
+})();
+</script>
+</body>
+</html>
