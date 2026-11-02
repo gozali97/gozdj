@@ -21,7 +21,7 @@ type DeckHandles = {
 
 /**
  * Deck controller with VirtualDJ pitch/tempo control support.
- * Smooth 100ms reporting from loopback frame.
+ * Protected against spurious zero resets from YouTube player buffer cycles.
  */
 export function useDeck(slot: DeckSlot, src: string): DeckHandles {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -32,6 +32,11 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
   const [playbackRate, setPlaybackRateState] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const pendingRef = useRef<BridgeCommand[]>([])
+
+  // Tracking refs to eliminate backward glitches
+  const lastTimeRef = useRef(0)
+  const userSeekingRef = useRef(false)
+  const userSeekStampRef = useRef(0)
 
   const send = useCallback((command: Omit<BridgeCommand, '__djxCmd'>) => {
     const payload: BridgeCommand = { __djxCmd: true, ...command }
@@ -58,8 +63,28 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
         return
       }
       if (data.type === 'tick') {
-        setTime(data.time || 0)
-        setDuration(data.duration || 0)
+        const incomingTime = data.time || 0
+        const incomingDuration = data.duration || 0
+
+        if (incomingDuration > 0) {
+          setDuration(incomingDuration)
+        }
+
+        // Ignore ticks if user just manually seeked within last 400ms to prevent rubber-banding
+        if (Date.now() - userSeekStampRef.current < 400) {
+          return
+        }
+
+        // CRITICAL FIX FOR FLICKER TO ZERO:
+        // YouTube's getCurrentTime() intermittently drops to 0.00 during internal keyframe buffer cycles.
+        // If the track is playing and was already at > 1.5s, drop any sudden jump back to 0.
+        if (incomingTime === 0 && lastTimeRef.current > 1.5 && !userSeekingRef.current) {
+          return
+        }
+
+        lastTimeRef.current = incomingTime
+        setTime(incomingTime)
+
         if (typeof data.rate === 'number' && data.rate > 0) {
           setPlaybackRateState(data.rate)
         }
@@ -80,7 +105,9 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
 
   const load = useCallback((videoId: string, startSeconds: number) => {
     setError(null)
+    lastTimeRef.current = startSeconds
     setTime(startSeconds)
+    userSeekingRef.current = false
     send({ cmd: 'load', videoId, start: startSeconds })
   }, [send])
 
@@ -91,14 +118,23 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
 
   const pause = useCallback(() => send({ cmd: 'pause' }), [send])
   const setVolume = useCallback((value: number) => send({ cmd: 'volume', value }), [send])
+
   const seekTo = useCallback((seconds: number) => {
-    setTime(seconds) // Optimistic update to kill flicker immediately
+    userSeekingRef.current = true
+    userSeekStampRef.current = Date.now()
+    lastTimeRef.current = seconds
+    setTime(seconds)
     send({ cmd: 'seek', seconds })
+    setTimeout(() => {
+      userSeekingRef.current = false
+    }, 500)
   }, [send])
+
   const setPlaybackRate = useCallback((rate: number) => {
     setPlaybackRateState(rate)
     send({ cmd: 'rate', rate })
   }, [send])
+
   const poke = useCallback(() => send({ cmd: 'ping' }), [send])
 
   return {

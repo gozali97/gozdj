@@ -39,9 +39,9 @@ export function DeckPanel(props: DeckPanelProps) {
   const [error, setError] = useState<string | null>(props.deck.error)
   const [dragOver, setDragOver] = useState(false)
 
-  // VirtualDJ Features: Pitch / BPM / Key Lock / Hot Cues / Loops
+  // VirtualDJ Features: Pitch / BPM / Hot Cues / Loops
   const [pitch, setPitch] = useState(0) // -16% to +16%
-  const [bpm, setBpm] = useState(128.0)
+  const [bpm] = useState(128.0)
   const [activeLoop, setActiveLoop] = useState<number | null>(null)
   const [loopStart, setLoopStart] = useState<number | null>(null)
   const [hotCues, setHotCues] = useState<(number | null)[]>([null, null, null, null])
@@ -54,17 +54,16 @@ export function DeckPanel(props: DeckPanelProps) {
   // Pitch bend nudge offset
   const [bend, setBend] = useState<number | null>(null)
 
-  // Smooth Scrubber state (fixes flicker completely)
+  // Scrubber drag state
   const [isSeeking, setIsSeeking] = useState(false)
   const [seekTime, setSeekTime] = useState(0)
   const nearEndFired = useRef(false)
 
-  // Ocean theme: Deck A = Sky Blue / Deck B = Aquamarine Teal
+  // Ocean theme styling
   const accentRing =
     slot === 'A'
       ? 'border-sky-400 shadow-[0_0_28px_rgba(56,189,248,0.4)] ring-1 ring-sky-400/40'
       : 'border-teal-400 shadow-[0_0_28px_rgba(45,212,191,0.4)] ring-1 ring-teal-400/40'
-  const accentText = slot === 'A' ? 'accent-sky-400' : 'accent-teal-400'
 
   useEffect(() => {
     setError(deck.error)
@@ -113,7 +112,7 @@ export function DeckPanel(props: DeckPanelProps) {
     deck.setPlaybackRate(finalRate)
   }, [pitch, bend, deck])
 
-  // VirtualDJ Loop auto-reseek
+  // Auto Beat Loop Reseek
   useEffect(() => {
     if (!deck.playing || activeLoop === null || loopStart === null) return
     const beatSec = 60 / bpm
@@ -123,11 +122,11 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }, [deck.time, deck.playing, activeLoop, loopStart, bpm, deck])
 
-  // Near end auto advance trigger
+  // Near end trigger (only fires when track is actually near the end, > 10s into song)
   useEffect(() => {
-    if (!deck.playing || deck.duration <= 0) return
+    if (!deck.playing || deck.duration <= 10) return
     if (nearEndFired.current) return
-    if (deck.duration - deck.time <= 8) {
+    if (deck.time > 10 && deck.duration - deck.time <= 8) {
       nearEndFired.current = true
       props.onNearEnd()
     }
@@ -161,14 +160,14 @@ export function DeckPanel(props: DeckPanelProps) {
           return
         }
       } catch {
-        /* fall through to url */
+        /* fall through to plain URL */
       }
     }
     const raw = event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain')
     if (raw) commit(raw)
   }
 
-  // Hot Cue trigger/set
+  // Hot Cue trigger
   const triggerHotCue = (index: number) => {
     const cue = hotCues[index]
     if (cue !== null) {
@@ -227,7 +226,7 @@ export function DeckPanel(props: DeckPanelProps) {
   const frameSrc = deck.src ? `${deck.src}${deck.src.includes('?') ? '&' : '?'}v=1` : ''
   const currentBpm = Number((bpm * (1 + pitch / 100)).toFixed(1))
 
-  // Display time: while dragging the slider, use seekTime; otherwise use actual deck.time
+  // Stable time: if user is scrubbing, use scrub position; otherwise actual deck time
   const displayTime = isSeeking ? seekTime : deck.time
   const totalDuration = Math.max(1, deck.duration || 1)
   const progressPercent = Math.min(100, Math.max(0, (displayTime / totalDuration) * 100))
@@ -450,7 +449,7 @@ export function DeckPanel(props: DeckPanelProps) {
           {/* Background Track & Filled bar */}
           <div className="absolute inset-y-1.5 inset-x-0 rounded-full bg-slate-950 border border-slate-800 overflow-hidden pointer-events-none">
             <div
-              className={`h-full transition-[width] duration-75 ${
+              className={`h-full ${
                 slot === 'A'
                   ? 'bg-gradient-to-r from-sky-600 via-sky-400 to-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.7)]'
                   : 'bg-gradient-to-r from-teal-600 via-teal-400 to-cyan-300 shadow-[0_0_10px_rgba(45,212,191,0.7)]'

@@ -14,8 +14,6 @@ type MixerProps = {
 
 type DeckApi = ReturnType<typeof useDeck>
 
-const NEAR_END_LEAD = 8
-
 export function Mixer({ deckUrls }: MixerProps) {
   const deckA = useDeck('A', deckUrls.A)
   const deckB = useDeck('B', deckUrls.B)
@@ -37,7 +35,7 @@ export function Mixer({ deckUrls }: MixerProps) {
   const [eqA, setEqA] = useState({ hi: 0, mid: 0, low: 0 })
   const [eqB, setEqB] = useState({ hi: 0, mid: 0, low: 0 })
 
-  // VirtualDJ Master Gain / Filter
+  // VirtualDJ Master Gain
   const [gainA, setGainA] = useState(1.0)
   const [gainB, setGainB] = useState(1.0)
 
@@ -68,9 +66,7 @@ export function Mixer({ deckUrls }: MixerProps) {
 
   const { left: leftGain, right: rightGain } = equalPower(cross)
 
-  // Compute EQ kill factor (if LOW, MID, or HIGH is completely killed at -24, adjust perceived channel volume)
   const eqMultiplier = (eq: { hi: number; mid: number; low: number }) => {
-    // When low is killed (typical in electronic mixing), keep high/mid presence
     const hiFactor = Math.pow(10, eq.hi / 40)
     const midFactor = Math.pow(10, eq.mid / 40)
     const lowFactor = Math.pow(10, eq.low / 40)
@@ -122,6 +118,7 @@ export function Mixer({ deckUrls }: MixerProps) {
     deckFor(slot).play()
   }, [deckFor])
 
+  // Fixed autoAdvance: Only runs if there is actually a playlist track waiting or incoming deck is ready
   const autoAdvance = useCallback(
     async (outgoing: DeckSlot) => {
       if (autoAdvanceRef.current) return
@@ -139,6 +136,9 @@ export function Mixer({ deckUrls }: MixerProps) {
           if (next) {
             loadToDeck(incoming, next.videoId, next.startSeconds, next.thumbnailUrl)
             deckFor(incoming).load(next.videoId, next.startSeconds)
+          } else {
+            // No next track in playlist, do not auto crossfade to an empty void
+            return
           }
         }
         await crossfaderRef.current?.mixTo(target, blend)
@@ -176,19 +176,7 @@ export function Mixer({ deckUrls }: MixerProps) {
     scratchLoop: () => scratchLoopRef.current,
   })
 
-  useEffect(() => {
-    if (!deckA.playing || trackA === null) return
-    if (deckA.duration > 0 && deckA.duration - deckA.time <= NEAR_END_LEAD) {
-      void autoAdvance('A')
-    }
-  }, [autoAdvance, deckA.duration, deckA.playing, deckA.time, trackA])
-
-  useEffect(() => {
-    if (!deckB.playing || trackB === null) return
-    if (deckB.duration > 0 && deckB.duration - deckB.time <= NEAR_END_LEAD) {
-      void autoAdvance('B')
-    }
-  }, [autoAdvance, deckB.duration, deckB.playing, deckB.time, trackB])
+  // Removed redundant 250ms polling loop in Mixer.tsx that was fighting with DeckPanel's nearEnd detector!
 
   const handleA = (videoId: string, start: number, thumb?: string | null) => {
     loadToDeck('A', videoId, start, thumb)

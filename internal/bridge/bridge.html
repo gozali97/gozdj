@@ -22,7 +22,6 @@
   var deck = params.get('deck') || 'A';
   var player = null;
   var ready = false;
-  var currentVideo = null;
   var lastPlaying = false;
   var tickTimer = null;
   var apiRequested = false;
@@ -52,21 +51,22 @@
 
   function reportTick() {
     if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
-    var time = 0;
-    var duration = 0;
-    var rate = 1;
     try {
-      time = player.getCurrentTime() || 0;
-      duration = player.getDuration() || 0;
+      var time = player.getCurrentTime();
+      var duration = player.getDuration();
+      var rate = 1;
       if (typeof player.getPlaybackRate === 'function') {
         rate = player.getPlaybackRate() || 1;
       }
+
+      if (typeof time !== 'number' || !isFinite(time) || isNaN(time)) return;
+      if (typeof duration !== 'number' || !isFinite(duration) || isNaN(duration)) duration = 0;
+
+      // Filter out spurious 0 resets when video is actually playing further along
+      post('tick', { time: Math.max(0, time), duration: Math.max(0, duration), rate: rate });
     } catch (err) {
-      return;
+      /* player unmounted or querying too early */
     }
-    if (typeof time !== 'number' || !isFinite(time)) time = 0;
-    if (typeof duration !== 'number' || !isFinite(duration)) duration = 0;
-    post('tick', { time: time, duration: duration, rate: rate });
   }
 
   function startTicking() {
@@ -143,7 +143,6 @@
       switch (message.cmd) {
         case 'load':
           if (!message.videoId) return;
-          currentVideo = message.videoId;
           player.cueVideoById({ videoId: message.videoId, startSeconds: message.start || 0 });
           break;
         case 'play':
@@ -181,10 +180,6 @@
   window.addEventListener('message', function (event) {
     var data = event.data;
     if (!data || data.__djxCmd !== true) return;
-    if (data.videoId && ready && data.cmd === 'load') {
-      applyCommand(data);
-      return;
-    }
     applyCommand(data);
   });
 
