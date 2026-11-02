@@ -50,26 +50,28 @@
     return 'YouTube could not play this video.';
   }
 
+  function reportTick() {
+    if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
+    var time = 0;
+    var duration = 0;
+    var rate = 1;
+    try {
+      time = player.getCurrentTime() || 0;
+      duration = player.getDuration() || 0;
+      if (typeof player.getPlaybackRate === 'function') {
+        rate = player.getPlaybackRate() || 1;
+      }
+    } catch (err) {
+      return;
+    }
+    if (typeof time !== 'number' || !isFinite(time)) time = 0;
+    if (typeof duration !== 'number' || !isFinite(duration)) duration = 0;
+    post('tick', { time: time, duration: duration, rate: rate });
+  }
+
   function startTicking() {
     if (tickTimer) return;
-    tickTimer = setInterval(function () {
-      if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
-      var time = 0;
-      var duration = 0;
-      var rate = 1;
-      try {
-        time = player.getCurrentTime() || 0;
-        duration = player.getDuration() || 0;
-        if (typeof player.getPlaybackRate === 'function') {
-          rate = player.getPlaybackRate() || 1;
-        }
-      } catch (err) {
-        return;
-      }
-      if (typeof time !== 'number' || !isFinite(time)) time = 0;
-      if (typeof duration !== 'number' || !isFinite(duration)) duration = 0;
-      post('tick', { time: time, duration: duration, rate: rate });
-    }, 200);
+    tickTimer = setInterval(reportTick, 100);
   }
 
   function onStateChange(event) {
@@ -82,6 +84,7 @@
     } else if (event.data === states.ENDED) {
       post('state', { playing: false, ended: true });
     }
+    reportTick();
   }
 
   function buildPlayer() {
@@ -154,6 +157,7 @@
           break;
         case 'seek':
           player.seekTo(Math.max(0, message.seconds || 0), true);
+          reportTick();
           break;
         case 'rate':
           if (typeof player.setPlaybackRate === 'function' && typeof message.rate === 'number') {
@@ -161,13 +165,7 @@
           }
           break;
         case 'query':
-          if (typeof player.getCurrentTime === 'function') {
-            post('tick', {
-              time: player.getCurrentTime() || 0,
-              duration: player.getDuration() || 0,
-              rate: (typeof player.getPlaybackRate === 'function' && player.getPlaybackRate()) || 1
-            });
-          }
+          reportTick();
           break;
         case 'ping':
           post('ready', {});

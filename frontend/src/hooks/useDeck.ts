@@ -21,6 +21,7 @@ type DeckHandles = {
 
 /**
  * Deck controller with VirtualDJ pitch/tempo control support.
+ * Smooth 100ms reporting from loopback frame.
  */
 export function useDeck(slot: DeckSlot, src: string): DeckHandles {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -77,12 +78,6 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
     return () => window.removeEventListener('message', onMessage)
   }, [slot])
 
-  useEffect(() => {
-    if (!ready) return
-    const id = window.setInterval(() => send({ cmd: 'query' }), 250)
-    return () => window.clearInterval(id)
-  }, [ready, send])
-
   const load = useCallback((videoId: string, startSeconds: number) => {
     setError(null)
     setTime(startSeconds)
@@ -96,7 +91,10 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
 
   const pause = useCallback(() => send({ cmd: 'pause' }), [send])
   const setVolume = useCallback((value: number) => send({ cmd: 'volume', value }), [send])
-  const seekTo = useCallback((seconds: number) => send({ cmd: 'seek', seconds }), [send])
+  const seekTo = useCallback((seconds: number) => {
+    setTime(seconds) // Optimistic update to kill flicker immediately
+    send({ cmd: 'seek', seconds })
+  }, [send])
   const setPlaybackRate = useCallback((rate: number) => {
     setPlaybackRateState(rate)
     send({ cmd: 'rate', rate })

@@ -38,12 +38,9 @@ export function DeckPanel(props: DeckPanelProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(props.deck.error)
   const [dragOver, setDragOver] = useState(false)
-  const [scrubbing, setScrubbing] = useState(false)
-  const nearEndFired = useRef(false)
 
   // VirtualDJ Features: Pitch / BPM / Key Lock / Hot Cues / Loops
   const [pitch, setPitch] = useState(0) // -16% to +16%
-  const [keyLock, setKeyLock] = useState(true)
   const [bpm, setBpm] = useState(128.0)
   const [activeLoop, setActiveLoop] = useState<number | null>(null)
   const [loopStart, setLoopStart] = useState<number | null>(null)
@@ -56,6 +53,11 @@ export function DeckPanel(props: DeckPanelProps) {
 
   // Pitch bend nudge offset
   const [bend, setBend] = useState<number | null>(null)
+
+  // Smooth Scrubber state (fixes flicker completely)
+  const [isSeeking, setIsSeeking] = useState(false)
+  const [seekTime, setSeekTime] = useState(0)
+  const nearEndFired = useRef(false)
 
   // Ocean theme: Deck A = Sky Blue / Deck B = Aquamarine Teal
   const accentRing =
@@ -224,6 +226,11 @@ export function DeckPanel(props: DeckPanelProps) {
 
   const frameSrc = deck.src ? `${deck.src}${deck.src.includes('?') ? '&' : '?'}v=1` : ''
   const currentBpm = Number((bpm * (1 + pitch / 100)).toFixed(1))
+
+  // Display time: while dragging the slider, use seekTime; otherwise use actual deck.time
+  const displayTime = isSeeking ? seekTime : deck.time
+  const totalDuration = Math.max(1, deck.duration || 1)
+  const progressPercent = Math.min(100, Math.max(0, (displayTime / totalDuration) * 100))
 
   return (
     <div
@@ -408,10 +415,10 @@ export function DeckPanel(props: DeckPanelProps) {
         </div>
       </div>
 
-      {/* Scrubber progress */}
-      <div className="space-y-0.5">
+      {/* Scrubber progress - Styled like a pro DJ waveform trackbar */}
+      <div className="space-y-1">
         <div className="flex justify-between text-[10px] tabular-nums text-slate-400 font-mono">
-          <span>{formatClock(deck.time)}</span>
+          <span className="text-cyan-300 font-bold">{formatClock(displayTime)}</span>
           <div className="flex gap-2">
             {/* Pitch Bend Buttons */}
             <button
@@ -437,27 +444,52 @@ export function DeckPanel(props: DeckPanelProps) {
           </div>
           <span>{formatClock(deck.duration)}</span>
         </div>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(1, deck.duration)}
-          step={0.1}
-          value={Math.min(deck.time, deck.duration || 1)}
-          onPointerDown={() => setScrubbing(true)}
-          onPointerUp={() => setScrubbing(false)}
-          onChange={(event) => {
-            const next = Number(event.target.value)
-            if (scrubbing) return
-            deck.seekTo(next)
-          }}
-          onInput={(event) => {
-            const next = Number((event.target as HTMLInputElement).value)
-            deck.seekTo(next)
-          }}
-          aria-label={`deck ${slot} position`}
-          disabled={!props.videoId}
-          className={`w-full ${accentText}`}
-        />
+
+        {/* Custom Progress Bar / Slider track */}
+        <div className="relative flex items-center h-4 w-full">
+          {/* Background Track & Filled bar */}
+          <div className="absolute inset-y-1.5 inset-x-0 rounded-full bg-slate-950 border border-slate-800 overflow-hidden pointer-events-none">
+            <div
+              className={`h-full transition-[width] duration-75 ${
+                slot === 'A'
+                  ? 'bg-gradient-to-r from-sky-600 via-sky-400 to-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.7)]'
+                  : 'bg-gradient-to-r from-teal-600 via-teal-400 to-cyan-300 shadow-[0_0_10px_rgba(45,212,191,0.7)]'
+              }`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          {/* Invisible interactive native range over the custom bar */}
+          <input
+            type="range"
+            min={0}
+            max={totalDuration}
+            step={0.1}
+            value={displayTime}
+            onPointerDown={() => {
+              setIsSeeking(true)
+              setSeekTime(deck.time)
+            }}
+            onChange={(event) => {
+              const next = Number(event.target.value)
+              setSeekTime(next)
+            }}
+            onPointerUp={(event) => {
+              const next = Number((event.target as HTMLInputElement).value)
+              setIsSeeking(false)
+              deck.seekTo(next)
+            }}
+            aria-label={`deck ${slot} position`}
+            disabled={!props.videoId}
+            className="relative z-10 w-full h-4 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+          />
+
+          {/* Glowing Playhead Thumb */}
+          <div
+            className="absolute top-1/2 -translate-y-1/2 pointer-events-none h-4 w-4 rounded-full bg-white border-2 border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)] -ml-2"
+            style={{ left: `${progressPercent}%` }}
+          />
+        </div>
       </div>
 
       {/* VirtualDJ Performance Pads: Hot Cues & Beat Loops */}
