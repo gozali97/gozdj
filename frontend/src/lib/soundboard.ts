@@ -1,4 +1,8 @@
-import { api } from '../wails'
+import airhornSound from '../assets/sounds/freesound_community-dj-airhorn-sound-39405.mp3'
+import scratchSound from '../assets/sounds/naymyokyaw-dj-scratch-pattern-4-452583.mp3'
+import ohYeahSound from '../assets/sounds/saboteurcomics-oh-yeah-407752.mp3'
+import reverseFxSound from '../assets/sounds/soundreality-re-verse-dj-fx-344132.mp3'
+import streetClapSound from '../assets/sounds/spinopel-clapping-from-a-street-concert-336402.mp3'
 
 export type SoundPad = {
   key: string
@@ -17,11 +21,11 @@ export type CustomSound = {
 }
 
 export const BUILTIN_PADS = [
-  { id: 'airhorn', src: '/freesound_community-dj-airhorn-sound-39405.mp3', emoji: '📯', label: 'Airhorn' },
-  { id: 'scratch', src: '/naymyokyaw-dj-scratch-pattern-4-452583.mp3', emoji: '💿', label: 'Scratch' },
-  { id: 'ohYeah', src: '/saboteurcomics-oh-yeah-407752.mp3', emoji: '😎', label: 'Oh yeah' },
-  { id: 'reverseFx', src: '/soundreality-re-verse-dj-fx-344132.mp3', emoji: '⏪', label: 'Reverse FX' },
-  { id: 'streetClap', src: '/spinopel-clapping-from-a-street-concert-336402.mp3', emoji: '👏', label: 'Street clap' },
+  { id: 'airhorn', src: airhornSound, emoji: '📯', label: 'Airhorn' },
+  { id: 'scratch', src: scratchSound, emoji: '💿', label: 'Scratch' },
+  { id: 'ohYeah', src: ohYeahSound, emoji: '😎', label: 'Oh yeah' },
+  { id: 'reverseFx', src: reverseFxSound, emoji: '⏪', label: 'Reverse FX' },
+  { id: 'streetClap', src: streetClapSound, emoji: '👏', label: 'Street clap' },
 ] as const
 
 export const PAD_EMOJIS = [
@@ -33,11 +37,11 @@ export const PAD_EMOJIS = [
 
 export const MAX_PADS = 24
 export const MAX_PAD_BYTES = 5 * 1024 * 1024
-export const ORDER_KEY = 'djx.soundboard.order'
+export const ORDER_KEY = 'gozStudio.soundboard.order'
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('djx-custom-sounds', 1)
+    const request = indexedDB.open('gozStudio-custom-sounds', 1)
     request.onupgradeneeded = () => {
       const db = request.result
       if (!db.objectStoreNames.contains('sounds')) {
@@ -127,11 +131,10 @@ export function writeOrder(order: string[]): void {
   try {
     localStorage.setItem(ORDER_KEY, JSON.stringify(order))
   } catch {
-    /* storage full or blocked, keep the session going */
+    /* storage full or blocked */
   }
 }
 
-/** Merge builtin + custom pads into the saved order, appending new ones. */
 export function layoutPads(customs: CustomSound[], order: string[]): SoundPad[] {
   const map = new Map<string, SoundPad>()
   BUILTIN_PADS.forEach((pad, index) => {
@@ -160,13 +163,12 @@ export function moveKey(order: string[], from: string, to: string): string[] {
   return next
 }
 
-/** Deck URLs come from Go; fall back to same-origin so the UI still renders. */
 export async function loadDeckUrls(): Promise<Record<'A' | 'B', string>> {
   try {
-    const urls = await api.deckUrls()
+    const urls = await import('../wails').then((m) => m.api.deckUrls())
     if (urls && urls.A && urls.B) return { A: urls.A, B: urls.B }
   } catch {
-    /* dev server without the Go side */
+    /* dev server fallback */
   }
   return { A: '', B: '' }
 }

@@ -14,26 +14,44 @@ import {
   type SoundPad,
 } from '../lib/soundboard'
 
+// AudioContext-based soundboard player with HTMLAudioElement fallback
+// This guarantees instant playback even in strict webview environments
 function usePadAudio() {
-  const builtinRef = useRef<HTMLAudioElement[]>([])
   const customRef = useRef(new Map<string, HTMLAudioElement>())
   const blobsRef = useRef<string[]>([])
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const bufferCache = useRef(new Map<string, AudioBuffer>())
 
+  // Ensure AudioContext is ready on any user interaction
+  const getContext = () => {
+    if (!audioCtxRef.current) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      audioCtxRef.current = new Ctx()
+    }
+    if (audioCtxRef.current.state === 'suspended') {
+      void audioCtxRef.current.resume()
+    }
+    return audioCtxRef.current
+  }
+
+  // Pre-fetch and decode built-in audio into Web Audio API buffers for zero-latency playback
   useEffect(() => {
-    const builtins = BUILTIN_PADS.map((pad) => {
-      const audio = new Audio(pad.src)
-      audio.preload = 'auto'
-      return audio
+    const ctx = getContext()
+    BUILTIN_PADS.forEach((pad) => {
+      fetch(pad.src)
+        .then((res) => res.arrayBuffer())
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+          bufferCache.current.set(pad.id, decoded)
+        })
+        .catch(() => {
+          /* Fallback will play directly */
+        })
     })
-    builtinRef.current = builtins
+
     const custom = customRef.current
     const blobs = blobsRef.current
     return () => {
-      builtins.forEach((audio) => {
-        audio.pause()
-        audio.src = ''
-      })
-      builtinRef.current = []
       for (const audio of custom.values()) {
         audio.pause()
         audio.src = ''
@@ -45,21 +63,47 @@ function usePadAudio() {
   }, [])
 
   return useCallback((pad: SoundPad) => {
-    let audio: HTMLAudioElement | undefined
-    if (pad.kind === 'builtin') {
-      audio = builtinRef.current[pad.index]
-    } else if (pad.sound) {
-      audio = customRef.current.get(pad.sound.id)
-      if (!audio) {
-        const url = URL.createObjectURL(pad.sound.blob)
-        blobsRef.current.push(url)
-        audio = new Audio(url)
-        customRef.current.set(pad.sound.id, audio)
+    try {
+      const ctx = getContext()
+
+      // 1. Try Web Audio buffer source (instant, zero delay, works in Wails webview)
+      if (pad.kind === 'builtin') {
+        const cached = bufferCache.current.get(BUILTIN_PADS[pad.index]?.id)
+        if (cached) {
+          const srcNode = ctx.createBufferSource()
+          srcNode.buffer = cached
+          srcNode.connect(ctx.destination)
+          srcNode.start(0)
+          return
+        }
+
+        // Fallback: new Audio() element with explicit play
+        const audio = new Audio(BUILTIN_PADS[pad.index].src)
+        audio.currentTime = 0
+        void audio.play().catch(() => undefined)
+        return
+      }
+
+      // 2. Custom uploaded sounds
+      if (pad.sound) {
+        let audio = customRef.current.get(pad.sound.id)
+        if (!audio) {
+          const url = URL.createObjectURL(pad.sound.blob)
+          blobsRef.current.push(url)
+          audio = new Audio(url)
+          customRef.current.set(pad.sound.id, audio)
+        }
+        audio.currentTime = 0
+        void audio.play().catch(() => undefined)
+      }
+    } catch (err) {
+      // Last-ditch HTML5 Audio fallback
+      if (pad.kind === 'builtin') {
+        const audio = new Audio(BUILTIN_PADS[pad.index].src)
+        audio.currentTime = 0
+        void audio.play().catch(() => undefined)
       }
     }
-    if (!audio) return
-    audio.currentTime = 0
-    void audio.play().catch(() => undefined)
   }, [])
 }
 
@@ -68,6 +112,7 @@ export function Soundboard() {
   const [customs, setCustoms] = useState<CustomSound[]>([])
   const [order, setOrder] = useState<string[]>(readOrder)
   const [open, setOpen] = useState(false)
+  const [activePadKey, setActivePadKey] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
     const rows = await listCustomSounds().catch(() => [])
@@ -91,6 +136,12 @@ export function Soundboard() {
 
   const pads = layoutPads(customs, order).slice(0, BUILTIN_PADS.length)
 
+  const handlePadPress = (pad: SoundPad) => {
+    playPad(pad)
+    setActivePadKey(pad.key)
+    setTimeout(() => setActivePadKey(null), 150)
+  }
+
   return (
     <div className="flex min-h-0 min-w-0 shrink-0 flex-col gap-1.5">
       <p className="text-center text-[9px] font-semibold uppercase tracking-[0.28em] text-cyan-400/80 sm:text-left">
@@ -100,20 +151,24 @@ export function Soundboard() {
         {pads.map((pad) => {
           const custom = pad.kind === 'custom'
           const label = custom ? pad.sound?.name ?? 'Pad' : BUILTIN_PADS[pad.index].label
+          const isPressed = activePadKey === pad.key
           return (
             <button
               key={pad.key}
               type="button"
-              onClick={() => playPad(pad)}
+              onClick={() => handlePadPress(pad)}
               title={label}
               aria-label={label}
-              className={`font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border bg-gradient-to-b to-slate-950 px-1 py-1.5 text-center transition active:translate-y-px active:brightness-110 sm:min-h-[3rem] ${
+              className={`font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border bg-gradient-to-b to-slate-950 px-1 py-1.5 text-center transition active:translate-y-px active:brightness-125 sm:min-h-[3rem] ${
+                isPressed ? 'scale-95 brightness-150 ring-2 ring-cyan-400' : ''
+              } ${
                 custom
                   ? 'border-sky-500/40 from-slate-900 hover:border-sky-300/60 shadow-[0_2px_8px_rgba(14,165,233,0.15)]'
                   : 'border-cyan-400/40 from-cyan-950/80 shadow-[inset_0_1px_0_rgba(56,189,248,0.2),0_4px_14px_rgba(6,182,212,0.25)] hover:border-cyan-300 hover:shadow-[0_0_16px_rgba(34,211,238,0.4)]'
               }`}
             >
               <span className="text-lg leading-none sm:text-xl">{custom ? pad.sound?.emoji ?? '🎵' : BUILTIN_PADS[pad.index].emoji}</span>
+              <span className="text-[7px] text-slate-400 font-mono mt-0.5 truncate max-w-full px-0.5">{label}</span>
             </button>
           )
         })}
@@ -125,6 +180,7 @@ export function Soundboard() {
           className="font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border border-sky-400/40 bg-gradient-to-b from-sky-950/80 to-slate-950 px-1 py-1.5 text-center transition hover:border-sky-300/70 hover:shadow-[0_0_14px_rgba(56,189,248,0.3)] active:translate-y-px sm:min-h-[3rem]"
         >
           <span className="text-lg leading-none sm:text-xl text-cyan-300">➕</span>
+          <span className="text-[7px] text-cyan-400 font-mono mt-0.5">MORE</span>
         </button>
       </div>
       {open ? (
@@ -167,10 +223,14 @@ function SoundboardModal(props: {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') props.onClose()
+      const num = Number(event.key)
+      if (num >= 1 && num <= 9 && pads[num - 1]) {
+        props.playPad(pads[num - 1])
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [props])
+  }, [props, pads])
 
   const upload = async () => {
     if (!file) return
@@ -214,7 +274,7 @@ function SoundboardModal(props: {
             <h2 id="soundboard-title" className="text-lg font-bold text-sky-100">
               gozStudio Soundboard
             </h2>
-            <p className="text-[11px] text-cyan-400/70">Drag to reorder pads</p>
+            <p className="text-[11px] text-cyan-400/70">Drag to reorder pads · Press 1–9 on keyboard</p>
           </div>
           <button
             type="button"
