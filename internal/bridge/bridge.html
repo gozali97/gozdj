@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>DJX deck bridge</title>
+<title>gozStudio deck bridge</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #host { position: absolute; inset: 0; }
   #host iframe { width: 100%; height: 100%; border: 0; display: block; }
   #boot { position: absolute; inset: 0; display: flex; align-items: center;
-          justify-content: center; color: #52525b; font: 11px/1.4 system-ui, sans-serif;
+          justify-content: center; color: #38bdf8; font: 11px/1.4 system-ui, sans-serif;
           letter-spacing: .18em; text-transform: uppercase; }
 </style>
 </head>
@@ -32,7 +32,7 @@
     try {
       parent.postMessage(message, '*');
     } catch (err) {
-      /* parent gone, nothing to do */
+      /* parent window gone */
     }
   }
 
@@ -56,16 +56,20 @@
       if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
       var time = 0;
       var duration = 0;
+      var rate = 1;
       try {
         time = player.getCurrentTime() || 0;
         duration = player.getDuration() || 0;
+        if (typeof player.getPlaybackRate === 'function') {
+          rate = player.getPlaybackRate() || 1;
+        }
       } catch (err) {
         return;
       }
       if (typeof time !== 'number' || !isFinite(time)) time = 0;
       if (typeof duration !== 'number' || !isFinite(duration)) duration = 0;
-      post('tick', { time: time, duration: duration });
-    }, 250);
+      post('tick', { time: time, duration: duration, rate: rate });
+    }, 200);
   }
 
   function onStateChange(event) {
@@ -151,11 +155,17 @@
         case 'seek':
           player.seekTo(Math.max(0, message.seconds || 0), true);
           break;
+        case 'rate':
+          if (typeof player.setPlaybackRate === 'function' && typeof message.rate === 'number') {
+            player.setPlaybackRate(Math.max(0.25, Math.min(2, message.rate)));
+          }
+          break;
         case 'query':
           if (typeof player.getCurrentTime === 'function') {
             post('tick', {
               time: player.getCurrentTime() || 0,
-              duration: player.getDuration() || 0
+              duration: player.getDuration() || 0,
+              rate: (typeof player.getPlaybackRate === 'function' && player.getPlaybackRate()) || 1
             });
           }
           break;

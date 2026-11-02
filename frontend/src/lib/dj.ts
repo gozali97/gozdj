@@ -137,15 +137,16 @@ export function deckLabel(slot: DeckSlot): string {
 // The bridge speaks over postMessage; keep one typed envelope.
 export type BridgeEvent =
   | { __djx: true; deck: DeckSlot; type: 'ready' }
-  | { __djx: true; deck: DeckSlot; type: 'tick'; time: number; duration: number }
+  | { __djx: true; deck: DeckSlot; type: 'tick'; time: number; duration: number; rate?: number }
   | { __djx: true; deck: DeckSlot; type: 'state'; playing: boolean; ended: boolean }
   | { __djx: true; deck: DeckSlot; type: 'error'; code: number; message: string }
 
 export type BridgeCommand = {
   __djxCmd: true
-  cmd: 'load' | 'play' | 'pause' | 'volume' | 'seek' | 'query' | 'ping'
+  cmd: 'load' | 'play' | 'pause' | 'volume' | 'seek' | 'query' | 'ping' | 'rate'
   videoId?: string
   start?: number
   value?: number
   seconds?: number
+  rate?: number
 }

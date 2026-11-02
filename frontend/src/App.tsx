@@ -47,12 +47,20 @@ export default function App() {
           <h1 className="flex items-baseline gap-2 text-sm font-bold tracking-[0.35em] text-sky-100 sm:text-base">
             gozStudio
             <span className="hidden text-[9px] font-medium tracking-[0.25em] text-cyan-400/70 sm:inline">
-              · Ocean YouTube DJ Mixer
+              · VirtualDJ YouTube Pro Deck Mixer
             </span>
           </h1>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          {/* Quick VirtualDJ Mode Badges */}
+          <div className="hidden md:flex items-center gap-1.5 text-[9px] font-mono text-cyan-300/80">
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">3-BAND EQ</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">HOT CUES</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">BEAT LOOPS</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">VDJ FX</span>
+          </div>
+
           <nav className="flex items-center overflow-hidden rounded-full border border-cyan-900/60 bg-slate-900/80 p-0.5">
             <button
               type="button"
@@ -74,7 +82,7 @@ export default function App() {
                   : 'text-slate-400 hover:text-cyan-200'
               }`}
             >
-              About
+              Features
             </button>
           </nav>
           <span
@@ -106,64 +114,53 @@ function About(props: { queuePath: string; deckUrls: Record<'A' | 'B', string> }
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5 py-6 text-slate-300">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-[0.4em] text-cyan-400">gozStudio</p>
+        <p className="text-xs font-bold uppercase tracking-[0.4em] text-cyan-400">gozStudio Pro</p>
         <h2 className="text-2xl font-black leading-tight tracking-tight text-white">
-          A two deck YouTube mixer in Ocean Blue theme, running as a desktop app
+          VirtualDJ Pro features engineered for desktop YouTube mixing
         </h2>
         <p className="text-sm leading-relaxed text-slate-400">
-          Two YouTube players, one equal-power crossfader, an auto-mix that keeps a party rolling, and a
-          soundboard that never leaves this machine.
+          Combines YouTube streaming with the full workflow of VirtualDJ: Tempo pitch slider, Sync, 3-Band Isolator EQ with Kill switches, 4 Hot Cue memory slots per deck, Beat Loops (1, 2, 4, 8, 16 beats), Turntable Brake stop, and 6 VirtualDJ DSP Effects.
         </p>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Card title="Two YouTube decks">
-          Each deck is a real YouTube embed on its own loopback origin, so the player runs exactly like it
-          does in a browser with full sound fidelity.
+        <Card title="3-Band Isolator EQ & Gain">
+          Individual HI (10kHz+), MID (1kHz), and LOW (100Hz) frequency controls with dedicated <b>KILL</b> switches to drop basslines or acapellas cleanly during transitions.
         </Card>
-        <Card title="Equal-power crossfade">
-          The fader follows a cos/sin curve, so perceived loudness stays steady through the middle instead of
-          dipping.
+        <Card title="Pitch Slider & Beat Sync">
+          Adjust song tempo from -16% to +16% in 0.1% increments. Hit <b>SYNC</b> to automatically lock BPM with the other deck, or use <b>NUDGE +/-</b> for manual phase alignment.
         </Card>
-        <Card title="Auto mix">
-          The incoming deck starts on cue and the fader glides over 4, 8 or 16 seconds. Near the end of a
-          track it fires by itself.
+        <Card title="4 Hot Cues per Deck">
+          Jump instantly to song drops, chorus, or intro cue points. Hover over an assigned cue to clear it anytime.
         </Card>
-        <Card title="Queue on disk">
-          The playlist is written to <code className="rounded bg-slate-900 border border-slate-800 px-1 py-0.5 text-[11px] text-cyan-300">{props.queuePath || 'the app config dir'}</code>{' '}
-          so a crash does not cost you the set.
+        <Card title="Auto Beat Loops & Slicer">
+          Quantized seamless looping for 1, 2, 4, 8, or 16 beats. Reseeks automatically to create buildups and live remixes.
+        </Card>
+        <Card title="VirtualDJ DSP Effects Unit">
+          6 VirtualDJ core effects: <b>Dual LP/HP Color Filter</b>, <b>Jet Flanger</b>, <b>Beat Echo</b>, <b>Club Reverb</b>, <b>Beat Grid Slicer</b>, and <b>Turntable Brake</b>.
+        </Card>
+        <Card title="Turntable Motor Brake">
+          Simulates turning off the vinyl motor with an authentic pitch spin-down deceleration.
         </Card>
       </div>
 
       <div className="rounded-2xl border border-cyan-950/80 bg-slate-950/80 p-5 shadow-lg">
-        <h3 className="mb-2 text-base font-bold text-white">Keyboard Controls</h3>
+        <h3 className="mb-2 text-base font-bold text-white">Keyboard Shortcuts</h3>
         <ul className="grid gap-1 text-sm text-slate-400 sm:grid-cols-2">
           <li>
             <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">1</kbd> …{' '}
             <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">9</kbd> — fire soundboard pads
           </li>
           <li>
-            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">Esc</kbd> — close the soundboard
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">Esc</kbd> — close soundboard modal
           </li>
-          <li>Drag a queue row onto a deck to load it</li>
-          <li>Drag the platter in a circle to scrub audio</li>
+          <li>Drag queue track onto Deck A / B to load</li>
+          <li>Rotate vinyl platter with mouse pointer to scratch</li>
         </ul>
       </div>
 
-      <div className="rounded-2xl border border-cyan-950/80 bg-slate-950/80 p-5 shadow-lg">
-        <h3 className="mb-2 text-base font-bold text-white">Bridge Info</h3>
-        <p className="text-sm leading-relaxed text-slate-400">
-          Deck A: <code className="text-[11px] text-sky-300">{props.deckUrls.A}</code>
-          <br />
-          Deck B: <code className="text-[11px] text-teal-300">{props.deckUrls.B}</code>
-        </p>
-        <p className="mt-2 text-xs text-slate-500">
-          Loopback only. Nothing is exposed beyond 127.0.0.1 and the listener dies with the window.
-        </p>
-      </div>
-
       <footer className="border-t border-slate-900 pt-4 text-xs text-slate-500">
-        gozStudio · YouTube is a trademark of Google LLC. This app is not affiliated with YouTube.
+        gozStudio · YouTube is a trademark of Google LLC. VirtualDJ is a trademark of Atomix Productions.
       </footer>
     </section>
   )
