@@ -13,4 +13,6 @@ export function QueueFile():Promise<string>;
 
 export function SaveQueue(arg1:Array<main.Track>):Promise<string>;
 
+export function SearchAlternates(arg1:string):Promise<Array<main.SearchResultItem>>;
+
 export function VideoMeta(arg1:string):Promise<yt.Meta>;

@@ -22,6 +22,10 @@ export function SaveQueue(arg1) {
   return window['go']['main']['App']['SaveQueue'](arg1);
 }
 
+export function SearchAlternates(arg1) {
+  return window['go']['main']['App']['SearchAlternates'](arg1);
+}
+
 export function VideoMeta(arg1) {
   return window['go']['main']['App']['VideoMeta'](arg1);
 }

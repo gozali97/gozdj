@@ -1,5 +1,23 @@
 export namespace main {
 	
+	export class SearchResultItem {
+	    videoId: string;
+	    title: string;
+	    authorName: string;
+	    thumbnailUrl: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SearchResultItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.videoId = source["videoId"];
+	        this.title = source["title"];
+	        this.authorName = source["authorName"];
+	        this.thumbnailUrl = source["thumbnailUrl"];
+	    }
+	}
 	export class Track {
 	    id: string;
 	    videoId: string;

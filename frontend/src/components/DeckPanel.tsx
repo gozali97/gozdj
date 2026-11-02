@@ -39,8 +39,12 @@ export function DeckPanel(props: DeckPanelProps) {
   const [error, setError] = useState<string | null>(props.deck.error)
   const [dragOver, setDragOver] = useState(false)
 
-  // VirtualDJ Features: Pitch / BPM / Hot Cues / Loops
-  const [pitch, setPitch] = useState(0) // -16% to +16%
+  // Alternate upload suggestion
+  const [alternates, setAlternates] = useState<Array<{ videoId: string; title: string; authorName: string }>>([])
+  const [searchingAlt, setSearchingAlt] = useState(false)
+
+  // VirtualDJ Features
+  const [pitch, setPitch] = useState(0)
   const [bpm] = useState(128.0)
   const [activeLoop, setActiveLoop] = useState<number | null>(null)
   const [loopStart, setLoopStart] = useState<number | null>(null)
@@ -59,7 +63,6 @@ export function DeckPanel(props: DeckPanelProps) {
   const [seekTime, setSeekTime] = useState(0)
   const nearEndFired = useRef(false)
 
-  // Ocean theme styling
   const accentRing =
     slot === 'A'
       ? 'border-sky-400 shadow-[0_0_28px_rgba(56,189,248,0.4)] ring-1 ring-sky-400/40'
@@ -67,7 +70,22 @@ export function DeckPanel(props: DeckPanelProps) {
 
   useEffect(() => {
     setError(deck.error)
-  }, [deck.error])
+    if (deck.error && meta?.title) {
+      // Find alternate upload automatically
+      setSearchingAlt(true)
+      api.playlistItems(`https://www.youtube.com/results?search_query=${encodeURIComponent(meta.title)}`)
+        .then((res) => {
+          if (res && res.items) {
+            const alts = res.items
+              .filter((it) => it.videoId !== props.videoId)
+              .slice(0, 3)
+            setAlternates(alts)
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => setSearchingAlt(false))
+    }
+  }, [deck.error, meta?.title, props.videoId])
 
   useEffect(() => {
     nearEndFired.current = false
@@ -75,6 +93,7 @@ export function DeckPanel(props: DeckPanelProps) {
     setActiveLoop(null)
     setLoopStart(null)
     setPitch(0)
+    setAlternates([])
   }, [props.videoId])
 
   useEffect(() => {
@@ -105,14 +124,12 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }, [props.videoId])
 
-  // Pitch + Bend Rate logic
   useEffect(() => {
     const baseRate = 1 + pitch / 100
     const finalRate = bend !== null ? baseRate + bend : baseRate
     deck.setPlaybackRate(finalRate)
   }, [pitch, bend, deck])
 
-  // Auto Beat Loop Reseek
   useEffect(() => {
     if (!deck.playing || activeLoop === null || loopStart === null) return
     const beatSec = 60 / bpm
@@ -122,7 +139,6 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }, [deck.time, deck.playing, activeLoop, loopStart, bpm, deck])
 
-  // Near end trigger (only fires when track is actually near the end, > 10s into song)
   useEffect(() => {
     if (!deck.playing || deck.duration <= 10) return
     if (nearEndFired.current) return
@@ -140,6 +156,7 @@ export function DeckPanel(props: DeckPanelProps) {
         return
       }
       setError(null)
+      setAlternates([])
       setInput(`https://www.youtube.com/watch?v=${videoId}`)
       props.onLoad(videoId, 0, null)
       deck.load(videoId, 0)
@@ -160,14 +177,13 @@ export function DeckPanel(props: DeckPanelProps) {
           return
         }
       } catch {
-        /* fall through to plain URL */
+        /* fall through */
       }
     }
     const raw = event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain')
     if (raw) commit(raw)
   }
 
-  // Hot Cue trigger
   const triggerHotCue = (index: number) => {
     const cue = hotCues[index]
     if (cue !== null) {
@@ -187,7 +203,6 @@ export function DeckPanel(props: DeckPanelProps) {
     setHotCues(next)
   }
 
-  // Toggle loop
   const toggleLoop = (beats: number) => {
     if (activeLoop === beats) {
       setActiveLoop(null)
@@ -198,7 +213,6 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }
 
-  // VirtualDJ BPM Sync
   const handleSync = () => {
     if (props.otherDeckBpm && props.otherDeckBpm > 0) {
       const targetPitch = ((props.otherDeckBpm - bpm) / bpm) * 100
@@ -206,7 +220,6 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }
 
-  // VirtualDJ Brake Simulation
   const triggerBrake = () => {
     if (!deck.playing) return
     let curRate = 1 + pitch / 100
@@ -225,8 +238,6 @@ export function DeckPanel(props: DeckPanelProps) {
 
   const frameSrc = deck.src ? `${deck.src}${deck.src.includes('?') ? '&' : '?'}v=1` : ''
   const currentBpm = Number((bpm * (1 + pitch / 100)).toFixed(1))
-
-  // Stable time: if user is scrubbing, use scrub position; otherwise actual deck time
   const displayTime = isSeeking ? seekTime : deck.time
   const totalDuration = Math.max(1, deck.duration || 1)
   const progressPercent = Math.min(100, Math.max(0, (displayTime / totalDuration) * 100))
@@ -301,9 +312,7 @@ export function DeckPanel(props: DeckPanelProps) {
             const videoId = parseVideoId(raw)
             if (videoId) {
               event.preventDefault()
-              setInput(`https://www.youtube.com/watch?v=${videoId}`)
-              props.onLoad(videoId, 0, null)
-              deck.load(videoId, 0)
+              commit(raw)
             }
           }}
           onKeyDown={(event) => {
@@ -321,11 +330,44 @@ export function DeckPanel(props: DeckPanelProps) {
         </button>
       </div>
 
-      {error ? <p className="text-[10px] text-rose-400">{error}</p> : null}
+      {/* Error banner + Alternate upload suggestions */}
+      {error ? (
+        <div className="rounded-lg border border-rose-900/80 bg-rose-950/60 p-2 text-[10px] text-rose-300 flex flex-col gap-1.5">
+          <div className="flex items-start gap-1.5">
+            <span className="text-rose-400 font-bold">⚠️</span>
+            <div className="flex-1">
+              <p className="font-semibold">{error}</p>
+              <p className="text-[9px] text-rose-400/80 mt-0.5">
+                Kreator memblokir embed untuk video ini. Klik upload alternatif di bawah untuk memutar versi lain dari lagu ini:
+              </p>
+            </div>
+          </div>
+
+          {searchingAlt ? (
+            <p className="text-[9px] text-slate-400 italic">Mencari upload alternatif…</p>
+          ) : alternates.length > 0 ? (
+            <div className="flex flex-col gap-1 mt-0.5 border-t border-rose-900/50 pt-1.5">
+              <span className="text-[9px] font-bold text-cyan-300 uppercase">Pilih Versi Lain (Playable):</span>
+              {alternates.map((alt) => (
+                <button
+                  key={alt.videoId}
+                  type="button"
+                  onClick={() => commit(`https://www.youtube.com/watch?v=${alt.videoId}`)}
+                  className="flex items-center justify-between rounded bg-slate-900/90 border border-slate-700 px-2 py-1 text-left text-slate-200 hover:border-cyan-400 hover:text-cyan-200 transition"
+                >
+                  <span className="line-clamp-1 flex-1 text-[10px] font-medium">{alt.title}</span>
+                  <span className="shrink-0 rounded bg-cyan-950 px-1.5 py-0.5 text-[8px] font-bold text-cyan-300 ml-2">
+                    PLAY
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Main player + Pitch Fader + Transport */}
       <div className="flex min-h-0 items-stretch gap-2">
-        {/* Video iframe container */}
         <div className="relative flex-1 h-[clamp(7.5rem,22vh,13.75rem)] min-h-[96px] overflow-hidden rounded-lg bg-black ring-1 ring-cyan-900/40">
           {frameSrc ? (
             <iframe
@@ -343,7 +385,7 @@ export function DeckPanel(props: DeckPanelProps) {
           )}
         </div>
 
-        {/* VirtualDJ Pitch / Tempo Slider */}
+        {/* Pitch Slider */}
         <div className="flex flex-col items-center justify-between rounded-lg border border-cyan-950/60 bg-slate-950/80 px-1 py-1 text-[9px]">
           <span className="font-mono text-[8px] text-slate-400">PITCH</span>
           <span className="font-mono text-[9px] font-bold text-cyan-300">
@@ -414,12 +456,11 @@ export function DeckPanel(props: DeckPanelProps) {
         </div>
       </div>
 
-      {/* Scrubber progress - Styled like a pro DJ waveform trackbar */}
+      {/* Scrubber progress */}
       <div className="space-y-1">
         <div className="flex justify-between text-[10px] tabular-nums text-slate-400 font-mono">
           <span className="text-cyan-300 font-bold">{formatClock(displayTime)}</span>
           <div className="flex gap-2">
-            {/* Pitch Bend Buttons */}
             <button
               type="button"
               onPointerDown={() => setBend(-0.06)}
@@ -444,9 +485,7 @@ export function DeckPanel(props: DeckPanelProps) {
           <span>{formatClock(deck.duration)}</span>
         </div>
 
-        {/* Custom Progress Bar / Slider track */}
         <div className="relative flex items-center h-4 w-full">
-          {/* Background Track & Filled bar */}
           <div className="absolute inset-y-1.5 inset-x-0 rounded-full bg-slate-950 border border-slate-800 overflow-hidden pointer-events-none">
             <div
               className={`h-full ${
@@ -458,7 +497,6 @@ export function DeckPanel(props: DeckPanelProps) {
             />
           </div>
 
-          {/* Invisible interactive native range over the custom bar */}
           <input
             type="range"
             min={0}
@@ -483,7 +521,6 @@ export function DeckPanel(props: DeckPanelProps) {
             className="relative z-10 w-full h-4 opacity-0 cursor-pointer disabled:cursor-not-allowed"
           />
 
-          {/* Glowing Playhead Thumb */}
           <div
             className="absolute top-1/2 -translate-y-1/2 pointer-events-none h-4 w-4 rounded-full bg-white border-2 border-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)] -ml-2"
             style={{ left: `${progressPercent}%` }}
@@ -491,9 +528,8 @@ export function DeckPanel(props: DeckPanelProps) {
         </div>
       </div>
 
-      {/* VirtualDJ Performance Pads: Hot Cues & Beat Loops */}
+      {/* Hot Cues & Beat Loops */}
       <div className="grid grid-cols-2 gap-2 border-t border-slate-800/80 pt-2">
-        {/* Hot Cues 1-4 */}
         <div className="flex flex-col gap-1">
           <div className="flex justify-between items-center text-[9px] font-bold text-slate-400">
             <span>HOT CUES</span>
@@ -530,7 +566,6 @@ export function DeckPanel(props: DeckPanelProps) {
           </div>
         </div>
 
-        {/* Auto Beat Loops */}
         <div className="flex flex-col gap-1">
           <div className="flex justify-between items-center text-[9px] font-bold text-slate-400">
             <span>BEAT LOOPS</span>
@@ -558,7 +593,7 @@ export function DeckPanel(props: DeckPanelProps) {
         </div>
       </div>
 
-      {/* VirtualDJ Effects Rack */}
+      {/* Effects Rack */}
       <EffectsRack
         slot={slot}
         activeEffect={activeEffect}

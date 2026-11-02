@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"embed"
 	"log"
 
@@ -12,6 +13,9 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/appicon.png
+var appIcon []byte
 
 func main() {
 	app := NewApp()
@@ -33,6 +37,7 @@ func main() {
 		Linux: &linux.Options{
 			ProgramName:      "gozStudio",
 			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,
+			Icon:             appIcon,
 		},
 		Bind: []interface{}{app},
 	})

@@ -41,9 +41,13 @@ export default function App() {
     <div className="flex h-full flex-col bg-gradient-to-b from-[#071326] via-[#050c18] to-[#030712] text-slate-100">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-cyan-950/60 bg-slate-950/60 px-3 py-2 backdrop-blur sm:px-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-400 via-cyan-500 to-teal-400 text-[10px] font-black tracking-tight text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_4px_14px_rgba(14,165,233,0.55)] sm:h-8 sm:w-8 sm:text-xs">
-            GS
-          </span>
+          <div className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-cyan-400/40 bg-slate-900 shadow-[0_0_12px_rgba(56,189,248,0.4)]">
+            <img
+              src="/images/Blue Eagle GozStudio Logo.png"
+              alt="gozStudio Logo"
+              className="h-full w-full object-contain p-0.5"
+            />
+          </div>
           <h1 className="flex items-baseline gap-2 text-sm font-bold tracking-[0.35em] text-sky-100 sm:text-base">
             gozStudio
             <span className="hidden text-[9px] font-medium tracking-[0.25em] text-cyan-400/70 sm:inline">
@@ -114,10 +118,19 @@ function About(props: { queuePath: string; deckUrls: Record<'A' | 'B', string> }
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-5 py-6 text-slate-300">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-[0.4em] text-cyan-400">gozStudio Pro</p>
-        <h2 className="text-2xl font-black leading-tight tracking-tight text-white">
-          VirtualDJ Pro features engineered for desktop YouTube mixing
-        </h2>
+        <div className="flex items-center gap-3">
+          <img
+            src="/images/Blue Eagle GozStudio Logo.png"
+            alt="gozStudio Eagle"
+            className="h-10 w-10 object-contain rounded-lg border border-cyan-400/40 p-0.5 bg-slate-900 shadow-[0_0_12px_rgba(56,189,248,0.3)]"
+          />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.4em] text-cyan-400">gozStudio Pro</p>
+            <h2 className="text-2xl font-black leading-tight tracking-tight text-white">
+              VirtualDJ Pro features engineered for desktop YouTube mixing
+            </h2>
+          </div>
+        </div>
         <p className="text-sm leading-relaxed text-slate-400">
           Combines YouTube streaming with the full workflow of VirtualDJ: Tempo pitch slider, Sync, 3-Band Isolator EQ with Kill switches, 4 Hot Cue memory slots per deck, Beat Loops (1, 2, 4, 8, 16 beats), Turntable Brake stop, and 6 VirtualDJ DSP Effects.
         </p>

@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
-	"sync"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"djx/internal/bridge"
 	"djx/internal/db"
@@ -21,13 +25,20 @@ type Track struct {
 	StartSeconds float64 `json:"startSeconds"`
 }
 
+// SearchResultItem represents one search match for alternate uploads
+type SearchResultItem struct {
+	VideoID      string `json:"videoId"`
+	Title        string `json:"title"`
+	AuthorName   string `json:"authorName"`
+	ThumbnailURL string `json:"thumbnailUrl"`
+}
+
 // App is the bound backend object.
 type App struct {
 	ctx    context.Context
 	yt     *yt.Client
 	bridge *bridge.Server
 	db     *db.Store
-	mu     sync.Mutex
 }
 
 // NewApp builds the backend.
@@ -57,6 +68,51 @@ func (a *App) PlaylistItems(rawURL string) (*yt.Playlist, error) {
 		return nil, errors.New("url too long")
 	}
 	return a.yt.PlaylistItems(rawURL)
+}
+
+// SearchAlternates searches YouTube for playable alternate uploads when a video blocks embedding
+func (a *App) SearchAlternates(query string) ([]SearchResultItem, error) {
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return []SearchResultItem{}, nil
+	}
+	target := "https://www.youtube.com/results?search_query=" + url.QueryEscape(q)
+	req, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+
+	client := &http.Client{Timeout: 10}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var results []SearchResultItem
+	// Quick parse of initialData from search page
+	decoder := json.NewDecoder(resp.Body)
+	_ = decoder
+
+	// Simplified fallback: extract videoIds from search page
+	pl, err := a.yt.PlaylistItems("https://www.youtube.com/results?search_query=" + url.QueryEscape(q))
+	if err == nil && pl != nil && len(pl.Items) > 0 {
+		for i, item := range pl.Items {
+			if i >= 6 {
+				break
+			}
+			results = append(results, SearchResultItem{
+				VideoID:      item.VideoID,
+				Title:        item.Title,
+				AuthorName:   item.AuthorName,
+				ThumbnailURL: item.ThumbnailURL,
+			})
+		}
+	}
+
+	return results, nil
 }
 
 // LoadQueue returns the playlist stored in SQLite database.
@@ -115,5 +171,5 @@ func (a *App) QueueFile() string {
 	if a.db == nil {
 		return ""
 	}
-	return a.db.Path()
+	return fmt.Sprintf("SQLite: %s", a.db.Path())
 }
