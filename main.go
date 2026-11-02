@@ -16,27 +16,27 @@ var assets embed.FS
 func main() {
 	app := NewApp()
 	if err := app.startBridge(); err != nil {
-		log.Fatalf("djx: deck bridge: %v", err)
+		log.Fatalf("gozStudio: deck bridge: %v", err)
 	}
 	defer app.stopBridge(app.ctx)
 
 	err := wails.Run(&options.App{
-		Title:            "DJX — YouTube Deck Mixer",
+		Title:            "gozStudio — YouTube Deck Mixer",
 		Width:            1280,
 		Height:           880,
 		MinWidth:         960,
 		MinHeight:        600,
 		AssetServer:      &assetserver.Options{Assets: assets},
-		BackgroundColour: &options.RGBA{R: 10, G: 10, B: 10, A: 1},
+		BackgroundColour: &options.RGBA{R: 7, G: 16, B: 29, A: 1}, // Deep Ocean Blue (#07101d)
 		OnStartup:        app.startup,
 		OnShutdown:       app.stopBridge,
 		Linux: &linux.Options{
-			ProgramName:      "djx",
+			ProgramName:      "gozStudio",
 			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,
 		},
 		Bind: []interface{}{app},
 	})
 	if err != nil {
-		log.Fatalf("djx: %v", err)
+		log.Fatalf("gozStudio: %v", err)
 	}
 }

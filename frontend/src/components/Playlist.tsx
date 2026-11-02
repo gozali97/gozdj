@@ -15,7 +15,7 @@ type PlaylistProps = {
 
 const MIN_HEIGHT = 220
 const MAX_HEIGHT = 2000
-const HEIGHT_KEY = 'djx.playlist.height'
+const HEIGHT_KEY = 'gozStudio.playlist.height'
 
 function clampHeight(value: number): number {
   return Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, value)))
@@ -109,8 +109,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         setInput('')
         return true
       } catch (error) {
-        const text = error instanceof Error ? error.message : ''
-        setMessage(text.includes('not found') ? 'Could not load YouTube playlist.' : 'Could not load YouTube playlist.')
+        setMessage('Could not load YouTube playlist.')
         return true
       } finally {
         setBusy(false)
@@ -133,7 +132,7 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         track.thumbnailUrl = meta.thumbnailUrl || track.thumbnailUrl
       }
     } catch {
-      /* keep the placeholder title */
+      /* keep fallback title */
     } finally {
       setBusy(false)
     }
@@ -218,14 +217,14 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
       className="flex h-[clamp(15rem,42vh,30rem)] min-h-[13rem] flex-col"
       style={height !== null ? { height } : undefined}
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60 p-2 sm:p-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-cyan-950/70 bg-slate-900/60 p-2 sm:p-3 shadow-lg">
         <div className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[10px] font-bold tracking-[0.3em] text-zinc-400 sm:text-xs">PLAYLIST</h2>
-          <span className="flex items-center gap-1.5 rounded-md border border-dashed border-amber-500/45 bg-amber-950/45 px-2 py-0.5 text-[10px] leading-tight text-amber-50/95">
-            <svg className="h-3.5 w-3.5 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <h2 className="text-[10px] font-bold tracking-[0.3em] text-cyan-400 sm:text-xs">OCEAN PLAYLIST</h2>
+          <span className="flex items-center gap-1.5 rounded-md border border-dashed border-cyan-500/40 bg-cyan-950/40 px-2 py-0.5 text-[10px] leading-tight text-cyan-200">
+            <svg className="h-3.5 w-3.5 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 3v6M9 6l3-3 3 3M7 14h10M12 21v-6M9 18l3 3 3-3" />
             </svg>
-            Drag by the grip onto Deck A / Deck B
+            Drag by grip onto Deck A (Sky) / Deck B (Teal)
           </span>
         </div>
 
@@ -247,13 +246,13 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
             }}
             placeholder="Paste a YouTube URL or playlist"
             disabled={busy}
-            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/40"
           />
           <button
             type="button"
             onClick={() => void submit()}
             disabled={busy}
-            className="shrink-0 rounded-lg bg-zinc-700 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-600 disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-gradient-to-r from-sky-600 to-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-md hover:from-sky-500 hover:to-cyan-500 disabled:opacity-50"
           >
             {busy ? '…' : 'Add'}
           </button>
@@ -263,8 +262,8 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
 
         <ul className="scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pr-0.5">
           {items.length === 0 ? (
-            <li className="rounded border border-dashed border-zinc-800 py-4 text-center text-[10px] text-zinc-600">
-              Playlist empty: add tracks above, then drag or use A / B to load a deck.
+            <li className="rounded-lg border border-dashed border-cyan-950/80 bg-slate-950/40 py-5 text-center text-[10px] text-slate-500">
+              Playlist empty: paste songs above, then drag or use A / B buttons to load a deck.
             </li>
           ) : (
             items.map((item, index) => (
@@ -294,10 +293,10 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         title="Drag to resize playlist. Double-click to reset."
         onPointerDown={startResize}
         onDoubleClick={resetHeight}
-        className="mx-auto mt-1 flex h-4 w-14 shrink-0 cursor-ns-resize touch-none items-center justify-center gap-0.5 rounded-full border border-zinc-600/90 bg-zinc-800/95 px-2 shadow-[0_2px_10px_rgba(0,0,0,0.5)] transition hover:border-fuchsia-500/55 hover:bg-zinc-700"
+        className="mx-auto mt-1 flex h-4 w-14 shrink-0 cursor-ns-resize touch-none items-center justify-center gap-0.5 rounded-full border border-cyan-900/60 bg-slate-900/90 px-2 shadow-[0_2px_10px_rgba(0,0,0,0.5)] transition hover:border-cyan-400/80 hover:bg-slate-800"
       >
-        <span className="block h-0.5 w-5 rounded-full bg-zinc-500" aria-hidden />
-        <span className="block h-0.5 w-5 rounded-full bg-zinc-500" aria-hidden />
+        <span className="block h-0.5 w-5 rounded-full bg-cyan-500/60" aria-hidden />
+        <span className="block h-0.5 w-5 rounded-full bg-cyan-500/60" aria-hidden />
       </button>
     </div>
   )
@@ -322,9 +321,9 @@ function PlaylistRow(props: {
         event.dataTransfer.setData('application/x-djx-track', JSON.stringify(item))
         event.dataTransfer.setData('text/uri-list', item.videoId ? watchUrl(item.videoId) : '')
       }}
-      className="flex cursor-grab gap-1.5 rounded-md border border-zinc-700/80 bg-zinc-950/90 p-1 text-zinc-300 shadow-md ring-1 ring-white/5 active:cursor-grabbing sm:gap-2 sm:p-1.5"
+      className="flex cursor-grab gap-1.5 rounded-lg border border-cyan-950/80 bg-slate-950/90 p-1.5 text-slate-300 shadow-md ring-1 ring-cyan-500/10 active:cursor-grabbing sm:gap-2"
     >
-      <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 text-zinc-500" aria-hidden>
+      <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 text-cyan-600/70" aria-hidden>
         <svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor">
           <circle cx="4" cy="4" r="1.6" />
           <circle cx="10" cy="4" r="1.6" />
@@ -335,17 +334,17 @@ function PlaylistRow(props: {
         </svg>
       </div>
 
-      <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded bg-black sm:h-11 sm:w-[4.5rem] lg:h-12 lg:w-[5.25rem]">
+      <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-cyan-900/40 sm:h-11 sm:w-[4.5rem] lg:h-12 lg:w-[5.25rem]">
         <img src={item.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-1.5">
-          <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-zinc-600">{index + 1}.</span>
+          <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-cyan-500/70 font-mono">{index + 1}.</span>
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-1 text-[11px] font-medium leading-tight text-zinc-100 sm:text-xs lg:text-sm">{item.title}</p>
-            {item.authorName ? <p className="truncate text-[10px] text-zinc-500">{item.authorName}</p> : null}
-            <p className="hidden truncate font-mono text-[9px] text-zinc-600 sm:block">
+            <p className="line-clamp-1 text-[11px] font-medium leading-tight text-slate-100 sm:text-xs lg:text-sm">{item.title}</p>
+            {item.authorName ? <p className="truncate text-[10px] text-cyan-400/80">{item.authorName}</p> : null}
+            <p className="hidden truncate font-mono text-[9px] text-slate-500 sm:block">
               {item.videoId ? watchUrl(item.videoId) : ''}
             </p>
           </div>
@@ -364,7 +363,7 @@ function PlaylistRow(props: {
           title="Load onto Deck A"
           aria-label="Load onto Deck A"
           onClick={() => props.onLoadToDeck('A', item)}
-          className="rounded border border-fuchsia-700/80 px-1.5 text-[9px] font-bold text-fuchsia-300 hover:bg-fuchsia-950/60"
+          className="rounded border border-sky-600/80 bg-sky-950/60 px-1.5 text-[9px] font-bold text-sky-200 hover:bg-sky-900/80 hover:border-sky-400 transition"
         >
           A
         </button>
@@ -373,7 +372,7 @@ function PlaylistRow(props: {
           title="Load onto Deck B"
           aria-label="Load onto Deck B"
           onClick={() => props.onLoadToDeck('B', item)}
-          className="rounded border border-cyan-700/80 px-1.5 text-[9px] font-bold text-cyan-300 hover:bg-cyan-950/60"
+          className="rounded border border-teal-600/80 bg-teal-950/60 px-1.5 text-[9px] font-bold text-teal-200 hover:bg-teal-900/80 hover:border-teal-400 transition"
         >
           B
         </button>
@@ -382,7 +381,7 @@ function PlaylistRow(props: {
           title="Move up"
           onClick={() => props.onMove(index, -1)}
           disabled={index === 0}
-          className="rounded border border-zinc-700 px-1.5 text-[9px] text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+          className="rounded border border-slate-700 bg-slate-900 px-1.5 text-[9px] text-slate-400 hover:bg-slate-800 disabled:opacity-30"
         >
           ↑
         </button>
@@ -391,7 +390,7 @@ function PlaylistRow(props: {
           title="Move down"
           onClick={() => props.onMove(index, 1)}
           disabled={index === props.total - 1}
-          className="rounded border border-zinc-700 px-1.5 text-[9px] text-zinc-400 hover:bg-zinc-800 disabled:opacity-30"
+          className="rounded border border-slate-700 bg-slate-900 px-1.5 text-[9px] text-slate-400 hover:bg-slate-800 disabled:opacity-30"
         >
           ↓
         </button>
@@ -399,7 +398,7 @@ function PlaylistRow(props: {
           type="button"
           title="Remove"
           onClick={() => props.onRemove(index)}
-          className="rounded border border-zinc-700 px-1.5 text-[9px] text-rose-400 hover:bg-zinc-800"
+          className="rounded border border-slate-700 bg-slate-900 px-1.5 text-[9px] text-rose-400 hover:bg-rose-950/60"
         >
           ×
         </button>
@@ -417,7 +416,7 @@ function StartField(props: { seconds: number; onCommit: (seconds: number) => voi
 
   return (
     <label className="flex max-w-[9rem] shrink-0 items-center gap-1">
-      <span className="text-[8px] uppercase tracking-wide text-zinc-500">Start</span>
+      <span className="text-[8px] uppercase tracking-wide text-cyan-500/70 font-semibold">Start</span>
       <input
         type="text"
         value={text}
@@ -435,7 +434,7 @@ function StartField(props: { seconds: number; onCommit: (seconds: number) => voi
           if (event.key === 'Enter') (event.target as HTMLInputElement).blur()
         }}
         placeholder="0:00"
-        className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+        className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none"
       />
     </label>
   )

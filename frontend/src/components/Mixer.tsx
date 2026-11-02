@@ -60,7 +60,7 @@ export function Mixer({ deckUrls }: MixerProps) {
 
   const { left: leftGain, right: rightGain } = equalPower(cross)
 
-  // Volume is the whole trick: cos/sin so the middle never dips.
+  // Volume: equal power law with smooth ocean faders
   useEffect(() => {
     if (pflDeck === 'A') {
       deckA.setVolume(volA)
@@ -74,7 +74,7 @@ export function Mixer({ deckUrls }: MixerProps) {
     }
     deckA.setVolume(volA * leftGain)
     deckB.setVolume(volB * rightGain)
-  }, [cross, volA, volB, pflDeck, deckA, deckB])
+  }, [cross, volA, volB, pflDeck, deckA, deckB, leftGain, rightGain])
 
   useEffect(() => {
     const release = () => setPflDeck(null)
@@ -187,7 +187,7 @@ export function Mixer({ deckUrls }: MixerProps) {
         <DeckPanel
           slot="A"
           deck={deckA}
-          label={`DECK A (1)`}
+          label="DECK A (1)"
           videoId={trackA}
           startSeconds={startA}
           thumbnailUrl={thumbA}
@@ -200,7 +200,7 @@ export function Mixer({ deckUrls }: MixerProps) {
         <DeckPanel
           slot="B"
           deck={deckB}
-          label={`DECK B (2)`}
+          label="DECK B (2)"
           videoId={trackB}
           startSeconds={startB}
           thumbnailUrl={thumbB}
@@ -273,14 +273,14 @@ function ChannelStrip(props: {
   onPfl: () => void
   scratch: ReturnType<typeof useScratch>
 }) {
-  const accent = props.slot === 'A' ? 'fuchsia' : 'cyan'
+  const accent = props.slot === 'A' ? 'sky' : 'teal'
   return (
-    <div className="flex min-h-0 flex-col rounded-xl border border-zinc-800 bg-gradient-to-b from-zinc-950 to-black p-2 ring-1 ring-white/5">
-      <p className="mb-1 text-center text-[9px] uppercase tracking-[0.3em] text-zinc-500">
+    <div className="flex min-h-0 flex-col rounded-xl border border-cyan-950/60 bg-gradient-to-b from-slate-950 via-[#071326] to-slate-950 p-2 shadow-lg ring-1 ring-cyan-500/10">
+      <p className="mb-1 text-center text-[9px] uppercase tracking-[0.3em] text-cyan-400/80 font-bold">
         Channel · {props.slot}
       </p>
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-        <div className="flex min-h-0 flex-col items-center justify-center gap-2 border-r border-zinc-800/90 pr-2">
+        <div className="flex min-h-0 flex-col items-center justify-center gap-2 border-r border-slate-800/80 pr-2">
           <VinylPlatter
             slot={props.slot}
             videoId={props.videoId}
@@ -299,8 +299,8 @@ function ChannelStrip(props: {
               }}
               className={`flex h-[3.25rem] w-10 flex-col items-center justify-center gap-0.5 rounded-lg border-2 text-[8px] font-bold uppercase tracking-wider shadow-md transition disabled:opacity-40 ${
                 props.pfl
-                  ? 'border-amber-400 bg-amber-500/25 text-amber-100 shadow-[0_0_14px_rgba(245,158,11,0.4)]'
-                  : 'border-zinc-600 bg-zinc-900 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800'
+                  ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100 shadow-[0_0_16px_rgba(6,182,212,0.6)]'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500 hover:bg-slate-800'
               }`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
@@ -309,7 +309,7 @@ function ChannelStrip(props: {
               </svg>
               PFL
             </button>
-            <span className="max-w-[4.5rem] text-center text-[8px] leading-tight text-zinc-600">hold</span>
+            <span className="max-w-[4.5rem] text-center text-[8px] leading-tight text-slate-500">hold</span>
           </div>
         </div>
         <div className="flex min-h-0 items-center justify-center">
@@ -326,16 +326,16 @@ function ChannelStrip(props: {
 }
 
 function VerticalFader(props: {
-  accent: 'fuchsia' | 'cyan'
+  accent: 'sky' | 'teal'
   value: number
   onChange: (value: number) => void
   disabled: boolean
 }) {
-  const color = props.accent === 'fuchsia' ? 'text-fuchsia-400' : 'text-cyan-400'
+  const color = props.accent === 'sky' ? 'text-sky-400' : 'text-teal-400'
   return (
     <div className="flex flex-col items-center justify-center gap-1">
       <div className="relative flex h-[9.25rem] w-12 shrink-0 items-center justify-center">
-        <div className="absolute inset-y-3 left-1/2 w-3.5 -translate-x-1/2 rounded-full bg-gradient-to-b from-zinc-800 via-zinc-950 to-black shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] ring-1 ring-zinc-700/80" />
+        <div className="absolute inset-y-3 left-1/2 w-3.5 -translate-x-1/2 rounded-full bg-gradient-to-b from-slate-800 via-slate-950 to-black shadow-[inset_0_2px_8px_rgba(0,0,0,0.95)] ring-1 ring-cyan-900/60" />
         <input
           type="range"
           min={0}
@@ -348,15 +348,15 @@ function VerticalFader(props: {
           className={`channel-fader absolute left-1/2 top-1/2 h-10 w-[11rem] -translate-x-1/2 -translate-y-1/2 -rotate-90 cursor-pointer disabled:opacity-40 ${color}`}
         />
       </div>
-      <div className="flex flex-col items-center gap-0.5 text-zinc-500">
+      <div className="flex flex-col items-center gap-0.5 text-slate-400">
         <VolumeGlyph accent={props.accent} />
-        <span className="font-mono text-[10px] tabular-nums text-zinc-400">{Math.round(props.value * 100)}</span>
+        <span className="font-mono text-[10px] tabular-nums text-cyan-300">{Math.round(props.value * 100)}</span>
       </div>
     </div>
   )
 }
 
-function VolumeGlyph({ accent }: { accent: 'fuchsia' | 'cyan' }) {
+function VolumeGlyph({ accent }: { accent: 'sky' | 'teal' }) {
   return (
     <svg
       width="16"
@@ -366,7 +366,7 @@ function VolumeGlyph({ accent }: { accent: 'fuchsia' | 'cyan' }) {
       stroke="currentColor"
       strokeWidth="1.5"
       aria-hidden
-      className={accent === 'fuchsia' ? 'text-fuchsia-400/90' : 'text-cyan-400/90'}
+      className={accent === 'sky' ? 'text-sky-400/90' : 'text-teal-400/90'}
     >
       <path d="M11 5L6 9H2v6h4l5 4V5z" />
       <path d="M15.54 8.46a5 5 0 010 7.07" />
@@ -385,7 +385,12 @@ function VinylPlatter(props: {
   const holderRef = useRef<HTMLDivElement | null>(null)
   const draggingRef = useRef(false)
   const thumbnail = props.thumbnailUrl
-  const gradient = props.slot === 'A' ? 'from-zinc-700 via-zinc-900 to-black' : 'from-zinc-600 via-zinc-900 to-black'
+  // Ocean platter grooves: Dark navy to deep ocean teal
+  const gradient =
+    props.slot === 'A'
+      ? 'from-sky-950 via-slate-900 to-black'
+      : 'from-teal-950 via-slate-900 to-black'
+  const ringAccent = props.slot === 'A' ? 'ring-sky-500/30' : 'ring-teal-500/30'
   const interactive = Boolean(props.videoId)
   const style = props.scratch.active ? { transform: `rotate(${props.scratch.angle}deg)` } : undefined
 
@@ -423,27 +428,27 @@ function VinylPlatter(props: {
           draggingRef.current = false
           props.scratch.onEnd()
         }}
-        className={`relative h-[5.25rem] w-[5.25rem] shrink-0 touch-none select-none ${
-          interactive ? 'cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30' : ''
+        className={`relative h-[5.25rem] w-[5.25rem] shrink-0 touch-none select-none rounded-full ring-2 ${ringAccent} ${
+          interactive ? 'cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300' : ''
         } ${props.spinning && !props.scratch.active ? 'animate-vinyl-spin' : ''}`}
         style={style}
       >
-        <div className={`absolute inset-0 rounded-full bg-gradient-to-br ${gradient} shadow-[inset_0_0_24px_rgba(0,0,0,0.85),0_8px_24px_rgba(0,0,0,0.6)]`} />
+        <div className={`absolute inset-0 rounded-full bg-gradient-to-br ${gradient} shadow-[inset_0_0_24px_rgba(0,0,0,0.9),0_8px_24px_rgba(8,145,178,0.25)]`} />
         <div
-          className="absolute inset-[3%] rounded-full opacity-90"
-          style={{ background: 'repeating-radial-gradient(circle at 50% 50%, transparent 0px, transparent 2px, rgba(0,0,0,0.35) 2px, rgba(0,0,0,0.35) 3px)' }}
+          className="absolute inset-[3%] rounded-full opacity-80"
+          style={{ background: 'repeating-radial-gradient(circle at 50% 50%, transparent 0px, transparent 2px, rgba(14,165,233,0.18) 2px, rgba(14,165,233,0.18) 3px)' }}
         />
-        <div className="absolute inset-[3%] rounded-full ring-1 ring-white/5" />
-        <div className="absolute inset-[22%] overflow-hidden rounded-full border-[5px] border-zinc-950 shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)]">
+        <div className="absolute inset-[3%] rounded-full ring-1 ring-cyan-400/20" />
+        <div className="absolute inset-[22%] overflow-hidden rounded-full border-[5px] border-slate-950 shadow-[inset_0_2px_8px_rgba(0,0,0,0.95)]">
           {thumbnail ? (
             <img src={thumbnail} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-zinc-800 text-[10px] uppercase tracking-widest text-zinc-600">
-              load track
+            <div className="flex h-full w-full items-center justify-center bg-slate-900 text-[10px] uppercase tracking-widest text-cyan-500/70 font-bold">
+              ocean
             </div>
           )}
         </div>
-        <div className="absolute left-1/2 top-1/2 z-10 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-zinc-700 to-black shadow-md ring-1 ring-black/80" />
+        <div className="absolute left-1/2 top-1/2 z-10 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-cyan-400 to-slate-900 shadow-md ring-1 ring-cyan-200/50" />
       </div>
       <span className="sr-only">{props.spinning ? 'playing' : 'stopped'}</span>
     </div>

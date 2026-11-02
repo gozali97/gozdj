@@ -62,7 +62,7 @@ func (a *App) queuePath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	full := filepath.Join(dir, "djx")
+	full := filepath.Join(dir, "gozStudio")
 	if err := os.MkdirAll(full, 0o755); err != nil {
 		return "", err
 	}

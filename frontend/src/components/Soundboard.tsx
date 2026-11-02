@@ -14,11 +14,6 @@ import {
   type SoundPad,
 } from '../lib/soundboard'
 
-type Engine = {
-  play: (pad: SoundPad) => void
-}
-
-/** One Audio element per builtin, one per uploaded blob; both cached for the session. */
 function usePadAudio() {
   const builtinRef = useRef<HTMLAudioElement[]>([])
   const customRef = useRef(new Map<string, HTMLAudioElement>())
@@ -98,7 +93,9 @@ export function Soundboard() {
 
   return (
     <div className="flex min-h-0 min-w-0 shrink-0 flex-col gap-1.5">
-      <p className="text-center text-[9px] font-semibold uppercase tracking-[0.28em] text-zinc-500 sm:text-left">Soundboard</p>
+      <p className="text-center text-[9px] font-semibold uppercase tracking-[0.28em] text-cyan-400/80 sm:text-left">
+        Soundboard
+      </p>
       <div className="grid grid-cols-3 gap-1.5 md:grid-cols-6 md:gap-2">
         {pads.map((pad) => {
           const custom = pad.kind === 'custom'
@@ -110,10 +107,10 @@ export function Soundboard() {
               onClick={() => playPad(pad)}
               title={label}
               aria-label={label}
-              className={`font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border bg-gradient-to-b to-zinc-950 px-1 py-1.5 text-center transition active:translate-y-px active:brightness-110 sm:min-h-[3rem] ${
+              className={`font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border bg-gradient-to-b to-slate-950 px-1 py-1.5 text-center transition active:translate-y-px active:brightness-110 sm:min-h-[3rem] ${
                 custom
-                  ? 'border-fuchsia-400/30 from-zinc-900 hover:border-fuchsia-300/50'
-                  : 'border-teal-400/35 from-teal-950/90 shadow-[inset_0_1px_0_rgba(45,212,191,0.12),0_4px_14px_rgba(13,148,136,0.18)] hover:border-teal-300/50'
+                  ? 'border-sky-500/40 from-slate-900 hover:border-sky-300/60 shadow-[0_2px_8px_rgba(14,165,233,0.15)]'
+                  : 'border-cyan-400/40 from-cyan-950/80 shadow-[inset_0_1px_0_rgba(56,189,248,0.2),0_4px_14px_rgba(6,182,212,0.25)] hover:border-cyan-300 hover:shadow-[0_0_16px_rgba(34,211,238,0.4)]'
               }`}
             >
               <span className="text-lg leading-none sm:text-xl">{custom ? pad.sound?.emoji ?? '🎵' : BUILTIN_PADS[pad.index].emoji}</span>
@@ -125,9 +122,9 @@ export function Soundboard() {
           onClick={() => setOpen(true)}
           title="More sounds"
           aria-label="Open full soundboard"
-          className="font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border border-fuchsia-400/35 bg-gradient-to-b from-fuchsia-950/90 to-zinc-950 px-1 py-1.5 text-center transition hover:border-fuchsia-300/50 active:translate-y-px sm:min-h-[3rem]"
+          className="font-emoji flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg border border-sky-400/40 bg-gradient-to-b from-sky-950/80 to-slate-950 px-1 py-1.5 text-center transition hover:border-sky-300/70 hover:shadow-[0_0_14px_rgba(56,189,248,0.3)] active:translate-y-px sm:min-h-[3rem]"
         >
-          <span className="text-lg leading-none sm:text-xl">➕</span>
+          <span className="text-lg leading-none sm:text-xl text-cyan-300">➕</span>
         </button>
       </div>
       {open ? (
@@ -202,7 +199,7 @@ function SoundboardModal(props: {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm p-3 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="soundboard-title"
@@ -210,19 +207,19 @@ function SoundboardModal(props: {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950 p-5 shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl border border-cyan-900/60 bg-[#071326] p-5 shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 id="soundboard-title" className="text-lg font-bold text-zinc-50">
-              Soundboard
+            <h2 id="soundboard-title" className="text-lg font-bold text-sky-100">
+              gozStudio Soundboard
             </h2>
-            <p className="text-[11px] text-zinc-500">Drag to reorder</p>
+            <p className="text-[11px] text-cyan-400/70">Drag to reorder pads</p>
           </div>
           <button
             type="button"
             onClick={props.onClose}
-            className="rounded-md px-2 py-1 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-md px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             Close
           </button>
@@ -279,15 +276,17 @@ function SoundboardModal(props: {
                   event.preventDefault()
                   event.stopPropagation()
                 }}
-                className={`relative flex min-h-[4.5rem] cursor-grab flex-col items-center justify-center rounded-xl border transition-[opacity,box-shadow] ${
-                  custom ? 'border-fuchsia-400/30 bg-zinc-900' : 'border-teal-400/35 bg-gradient-to-b from-teal-950 to-zinc-950'
-                } ${isDragging ? 'cursor-grabbing opacity-60 ring-2 ring-fuchsia-400' : ''}`}
+                className={`relative flex min-h-[4.5rem] cursor-grab flex-col items-center justify-center rounded-xl border transition-all ${
+                  custom
+                    ? 'border-sky-500/40 bg-slate-900 shadow-sm'
+                    : 'border-cyan-400/40 bg-gradient-to-b from-cyan-950 to-slate-950 shadow-md'
+                } ${isDragging ? 'cursor-grabbing opacity-60 ring-2 ring-cyan-400' : ''}`}
               >
                 <span
                   data-drag-handle
                   aria-hidden
                   title="Drag to reorder"
-                  className="absolute left-1 top-1 rounded px-1 text-xs leading-none text-zinc-500 hover:text-zinc-300"
+                  className="absolute left-1 top-1 rounded px-1 text-xs leading-none text-cyan-600 hover:text-cyan-300"
                 >
                   ⠿
                 </span>
@@ -311,21 +310,21 @@ function SoundboardModal(props: {
                           if (sound) void updateCustomSound(sound.id, { name: renameText }).then(() => props.onClose())
                           setRenaming(null)
                         }}
-                        className="w-20 rounded border border-zinc-600 bg-zinc-950 px-1 text-[10px]"
+                        className="w-20 rounded border border-cyan-700 bg-slate-950 px-1 text-[10px] text-cyan-200"
                       />
                     ) : (
-                      <span className="line-clamp-1 text-[10px] text-zinc-300">{pad.sound?.name}</span>
+                      <span className="line-clamp-1 text-[10px] text-slate-300">{pad.sound?.name}</span>
                     )
                   ) : null}
-                  <span className={`text-[10px] font-semibold ${custom ? 'text-zinc-500' : 'uppercase tracking-wide text-teal-100/80'}`}>
+                  <span className={`text-[10px] font-semibold ${custom ? 'text-slate-400' : 'uppercase tracking-wide text-cyan-200/90'}`}>
                     {index < 9 ? index + 1 : ''}
                   </span>
                 </button>
                 {custom ? (
-                  <div data-no-drag className="flex w-full border-t border-zinc-800 text-[9px]">
+                  <div data-no-drag className="flex w-full border-t border-slate-800 text-[9px]">
                     <button
                       type="button"
-                      className="flex-1 py-1 text-zinc-400 hover:bg-zinc-800"
+                      className="flex-1 py-1 text-cyan-400 hover:bg-slate-800"
                       onClick={() => {
                         setRenaming(pad.sound?.id ?? null)
                         setRenameText(pad.sound?.name ?? '')
@@ -335,7 +334,7 @@ function SoundboardModal(props: {
                     </button>
                     <button
                       type="button"
-                      className="flex-1 py-1 text-rose-400 hover:bg-zinc-800"
+                      className="flex-1 py-1 text-rose-400 hover:bg-slate-800"
                       onClick={() => {
                         if (pad.sound) void deleteCustomSound(pad.sound.id).then(() => props.onClose())
                       }}
@@ -350,38 +349,38 @@ function SoundboardModal(props: {
         </div>
 
         {props.customs.length === 0 ? (
-          <p className="text-center text-xs text-zinc-500">No custom pads yet. Upload an audio file to add one.</p>
+          <p className="text-center text-xs text-slate-500">No custom pads yet. Upload an audio file to add one.</p>
         ) : null}
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">Upload a sound</p>
-          <p className="mb-2 text-[11px] text-zinc-500">Audio files up to 5 MB. Stored only in this app.</p>
+        <div className="rounded-xl border border-cyan-950/80 bg-slate-900/60 p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">Upload custom sound</p>
+          <p className="mb-2 text-[11px] text-slate-400">Audio files up to 5 MB. Stored only in this app.</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-zinc-500">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] text-slate-400">
               Pad name
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Pad name"
-                className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-100"
+                className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none"
               />
             </label>
             <input
               type="file"
               accept="audio/*"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="min-w-0 flex-1 text-xs text-zinc-400 file:mr-2 file:rounded file:border-0 file:bg-zinc-700 file:px-2 file:py-1 file:text-xs file:text-white"
+              className="min-w-0 flex-1 text-xs text-slate-400 file:mr-2 file:rounded file:border-0 file:bg-slate-800 file:text-cyan-300 file:px-2 file:py-1 file:text-xs hover:file:bg-slate-700"
             />
             <button
               type="button"
               onClick={() => void upload()}
               disabled={!file}
-              className="rounded-lg bg-fuchsia-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-fuchsia-500 disabled:opacity-40"
+              className="rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1.5 text-sm font-semibold text-slate-950 hover:from-sky-400 hover:to-cyan-400 disabled:opacity-40"
             >
               Add pad
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-zinc-500">Choose an emoji</p>
+          <p className="mt-2 text-[11px] text-slate-400">Choose an emoji</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {PAD_EMOJIS.map((glyph) => (
               <button
@@ -389,7 +388,7 @@ function SoundboardModal(props: {
                 type="button"
                 onClick={() => setEmoji(glyph)}
                 className={`font-emoji h-8 w-8 rounded-md text-lg ${
-                  emoji === glyph ? 'bg-fuchsia-600/40 ring-1 ring-fuchsia-400' : 'hover:bg-zinc-800'
+                  emoji === glyph ? 'bg-cyan-500/30 ring-1 ring-cyan-400 shadow-md' : 'hover:bg-slate-800'
                 }`}
               >
                 {glyph}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DeckSlot } from '../lib/dj'
-import { formatClock, parseVideoId, parsePlaylistId } from '../lib/dj'
+import { formatClock, parseVideoId } from '../lib/dj'
 import type { DeckApi } from './Mixer'
 import type { ScratchHooks } from '../hooks/useScratch'
 import { api } from '../wails'
@@ -35,8 +35,12 @@ export function DeckPanel(props: DeckPanelProps) {
   const [scrubbing, setScrubbing] = useState(false)
   const nearEndFired = useRef(false)
 
-  const accentRing = slot === 'A' ? 'border-fuchsia-400 shadow-[0_0_30px_rgba(232,121,249,0.35)]' : 'border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.35)]'
-  const accentText = slot === 'A' ? 'accent-fuchsia-500' : 'accent-cyan-500'
+  // Ocean theme: Deck A = Deep Sky Blue / Deck B = Aquamarine Teal
+  const accentRing =
+    slot === 'A'
+      ? 'border-sky-400 shadow-[0_0_28px_rgba(56,189,248,0.4)] ring-1 ring-sky-400/40'
+      : 'border-teal-400 shadow-[0_0_28px_rgba(45,212,191,0.4)] ring-1 ring-teal-400/40'
+  const accentText = slot === 'A' ? 'accent-sky-400' : 'accent-teal-400'
 
   useEffect(() => {
     setError(deck.error)
@@ -129,34 +133,34 @@ export function DeckPanel(props: DeckPanelProps) {
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={onDrop}
-      className={`flex flex-col gap-1.5 rounded-xl border bg-zinc-900/60 p-2 transition-shadow ${
-        props.active ? accentRing : 'border-zinc-800'
-      } ${dragOver ? 'ring-2 ring-amber-400/70 ring-offset-2 ring-offset-zinc-950' : ''}`}
+      className={`flex flex-col gap-1.5 rounded-xl border bg-slate-900/60 p-2.5 transition-all ${
+        props.active ? accentRing : 'border-slate-800'
+      } ${dragOver ? 'ring-2 ring-cyan-400/80 ring-offset-2 ring-offset-slate-950' : ''}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="shrink-0 text-[11px] font-bold tracking-[0.28em] text-zinc-300">{props.label}</h2>
+        <h2 className="shrink-0 text-[11px] font-bold tracking-[0.28em] text-slate-200">{props.label}</h2>
         <span
-          className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-            deck.playing ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-zinc-600'
+          className={`mt-0.5 h-2 w-2 shrink-0 rounded-full transition-colors ${
+            deck.playing ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)] animate-pulse' : 'bg-slate-700'
           }`}
           aria-label={deck.playing ? 'playing' : 'stopped'}
         />
       </div>
 
       {props.videoId ? (
-        <div className="rounded border border-zinc-800/90 bg-zinc-950/50 px-2 py-1">
+        <div className="rounded border border-cyan-950 bg-slate-950/70 px-2 py-1">
           {loading ? (
-            <p className="text-[10px] text-zinc-500">Loading…</p>
+            <p className="text-[10px] text-slate-400">Loading…</p>
           ) : meta?.title || meta?.authorName ? (
             <div>
               {meta?.title ? (
-                <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-zinc-100">{meta.title}</p>
+                <p className="line-clamp-1 text-[11px] font-semibold leading-tight text-slate-100">{meta.title}</p>
               ) : null}
-              {meta?.authorName ? <p className="truncate text-[10px] text-zinc-500">{meta.authorName}</p> : null}
+              {meta?.authorName ? <p className="truncate text-[10px] text-cyan-400/80">{meta.authorName}</p> : null}
             </div>
           ) : (
-            <p className="text-[10px] text-zinc-600">
-              No title · <span className="font-mono text-zinc-500">{props.videoId}</span>
+            <p className="text-[10px] text-slate-400">
+              No title · <span className="font-mono text-cyan-300">{props.videoId}</span>
             </p>
           )}
         </div>
@@ -180,13 +184,13 @@ export function DeckPanel(props: DeckPanelProps) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit(input)
           }}
-          placeholder="YouTube URL"
-          className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none"
+          placeholder="Paste YouTube URL"
+          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/40"
         />
         <button
           type="button"
           onClick={() => commit(input)}
-          className="shrink-0 rounded bg-zinc-200 px-2 py-1 text-[11px] font-semibold text-zinc-900 hover:bg-white"
+          className="shrink-0 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 px-3 py-1 text-[11px] font-bold text-slate-950 shadow-md hover:from-sky-400 hover:to-cyan-400 transition"
         >
           Load
         </button>
@@ -195,7 +199,7 @@ export function DeckPanel(props: DeckPanelProps) {
       {error ? <p className="text-[10px] text-rose-400">{error}</p> : null}
 
       <div className="flex min-h-0 items-stretch gap-1.5">
-        <div className="relative h-[clamp(7.5rem,22vh,13.75rem)] min-h-[96px] overflow-hidden rounded-md bg-black">
+        <div className="relative h-[clamp(7.5rem,22vh,13.75rem)] min-h-[96px] overflow-hidden rounded-lg bg-black ring-1 ring-cyan-900/40">
           {frameSrc ? (
             <iframe
               ref={deck.frameRef}
@@ -206,7 +210,7 @@ export function DeckPanel(props: DeckPanelProps) {
               className="h-full w-full"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center px-2 text-center text-[9px] uppercase tracking-widest text-zinc-600">
+            <div className="flex h-full w-full items-center justify-center px-2 text-center text-[9px] uppercase tracking-widest text-slate-600">
               drop or paste URL
             </div>
           )}
@@ -221,8 +225,8 @@ export function DeckPanel(props: DeckPanelProps) {
             aria-label="Play"
             className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border-x border-t text-[9px] font-bold uppercase tracking-[0.18em] transition disabled:pointer-events-none disabled:opacity-40 ${
               deck.playing
-                ? 'border-b-[5px] border-b-emerald-950 border-t-emerald-200/50 border-x-emerald-400/35 bg-gradient-to-b from-emerald-400 via-emerald-600 to-emerald-900 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.35),0_0_22px_rgba(34,197,94,0.7)]'
-                : 'border-b-[5px] border-b-zinc-950 border-t-white/10 border-x-zinc-600 bg-gradient-to-b from-zinc-600 to-zinc-900 text-zinc-400 shadow-[inset_0_2px_0_rgba(255,255,255,0.08),0_0_14px_rgba(56,189,248,0.28)] hover:text-zinc-200'
+                ? 'border-b-[5px] border-b-cyan-950 border-t-cyan-200/60 border-x-cyan-400/50 bg-gradient-to-b from-sky-400 via-cyan-600 to-blue-900 text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_0_24px_rgba(6,182,212,0.8)]'
+                : 'border-b-[5px] border-b-slate-950 border-t-white/10 border-x-slate-700 bg-gradient-to-b from-slate-700 to-slate-900 text-slate-300 shadow-[inset_0_2px_0_rgba(255,255,255,0.08),0_0_14px_rgba(56,189,248,0.2)] hover:text-cyan-200'
             }`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -236,7 +240,7 @@ export function DeckPanel(props: DeckPanelProps) {
             disabled={!props.videoId}
             title="Pause"
             aria-label="Pause"
-            className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border-x border-t border-b-[5px] border-b-zinc-950 border-t-white/10 border-x-zinc-600 bg-gradient-to-b from-zinc-700 to-zinc-950 text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-400 transition hover:text-zinc-200 disabled:pointer-events-none disabled:opacity-40"
+            className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border-x border-t border-b-[5px] border-b-slate-950 border-t-white/10 border-x-slate-700 bg-gradient-to-b from-slate-700 to-slate-900 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400 transition hover:text-cyan-200 disabled:pointer-events-none disabled:opacity-40"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
@@ -247,7 +251,7 @@ export function DeckPanel(props: DeckPanelProps) {
       </div>
 
       <div className="space-y-0.5">
-        <div className="flex justify-between text-[10px] tabular-nums text-zinc-500">
+        <div className="flex justify-between text-[10px] tabular-nums text-slate-400">
           <span>{formatClock(deck.time)}</span>
           <span>{formatClock(deck.duration)}</span>
         </div>
