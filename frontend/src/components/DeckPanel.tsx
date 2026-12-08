@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { DeckSlot } from '../lib/dj'
 import { formatClock, parseVideoId } from '../lib/dj'
 import type { DeckApi } from './Mixer'
 import type { ScratchHooks } from '../hooks/useScratch'
 import { api } from '../wails'
 import { EffectsRack } from './EffectsRack'
-import type { VDJEffectType } from '../lib/effects'
 
 type DeckPanelProps = {
   slot: DeckSlot
@@ -15,12 +14,9 @@ type DeckPanelProps = {
   startSeconds: number
   thumbnailUrl: string | null
   active: boolean
-  onLoad: (videoId: string, startSeconds: number, thumbnailUrl?: string | null) => void
-  onNearEnd: () => void
-  onEnded: () => void
+  /** trackId is the playlist row the video came from, when it was dragged from the playlist. */
+  onLoad: (videoId: string, startSeconds: number, thumbnailUrl?: string | null, trackId?: string | null) => void
   scratch: ScratchHooks
-  otherDeckBpm?: number
-  onBpmChange?: (bpm: number) => void
 }
 
 type Meta = {
@@ -50,18 +46,12 @@ export function DeckPanel(props: DeckPanelProps) {
   const [loopStart, setLoopStart] = useState<number | null>(null)
   const [hotCues, setHotCues] = useState<(number | null)[]>([null, null, null, null])
 
-  // VirtualDJ FX state
-  const [activeEffect, setActiveEffect] = useState<VDJEffectType>('filter')
-  const [fxActive, setFxActive] = useState(false)
-  const [fxParams, setFxParams] = useState<Record<string, number>>({})
-
   // Pitch bend nudge offset
   const [bend, setBend] = useState<number | null>(null)
 
   // Scrubber drag state
   const [isSeeking, setIsSeeking] = useState(false)
   const [seekTime, setSeekTime] = useState(0)
-  const nearEndFired = useRef(false)
 
   const accentRing =
     slot === 'A'
@@ -88,7 +78,6 @@ export function DeckPanel(props: DeckPanelProps) {
   }, [deck.error, meta?.title, props.videoId])
 
   useEffect(() => {
-    nearEndFired.current = false
     setHotCues([null, null, null, null])
     setActiveLoop(null)
     setLoopStart(null)
@@ -124,11 +113,13 @@ export function DeckPanel(props: DeckPanelProps) {
     }
   }, [props.videoId])
 
+  // Depends on the stable setter, not on `deck`: that object is new on every player tick.
+  const setPlaybackRate = deck.setPlaybackRate
   useEffect(() => {
     const baseRate = 1 + pitch / 100
     const finalRate = bend !== null ? baseRate + bend : baseRate
-    deck.setPlaybackRate(finalRate)
-  }, [pitch, bend, deck])
+    setPlaybackRate(finalRate)
+  }, [pitch, bend, setPlaybackRate])
 
   useEffect(() => {
     if (!deck.playing || activeLoop === null || loopStart === null) return
@@ -138,15 +129,6 @@ export function DeckPanel(props: DeckPanelProps) {
       deck.seekTo(loopStart)
     }
   }, [deck.time, deck.playing, activeLoop, loopStart, bpm, deck])
-
-  useEffect(() => {
-    if (!deck.playing || deck.duration <= 10) return
-    if (nearEndFired.current) return
-    if (deck.time > 10 && deck.duration - deck.time <= 8) {
-      nearEndFired.current = true
-      props.onNearEnd()
-    }
-  }, [deck.duration, deck.playing, deck.time, props])
 
   const commit = useCallback(
     (raw: string) => {
@@ -170,9 +152,9 @@ export function DeckPanel(props: DeckPanelProps) {
     const payload = event.dataTransfer.getData('application/x-djx-track')
     if (payload) {
       try {
-        const parsed = JSON.parse(payload) as { videoId?: string; startSeconds?: number; thumbnailUrl?: string }
+        const parsed = JSON.parse(payload) as { id?: string; videoId?: string; startSeconds?: number; thumbnailUrl?: string }
         if (parsed.videoId) {
-          props.onLoad(parsed.videoId, parsed.startSeconds ?? 0, parsed.thumbnailUrl ?? null)
+          props.onLoad(parsed.videoId, parsed.startSeconds ?? 0, parsed.thumbnailUrl ?? null, parsed.id ?? null)
           deck.load(parsed.videoId, parsed.startSeconds ?? 0)
           return
         }
@@ -210,13 +192,6 @@ export function DeckPanel(props: DeckPanelProps) {
     } else {
       setActiveLoop(beats)
       setLoopStart(deck.time)
-    }
-  }
-
-  const handleSync = () => {
-    if (props.otherDeckBpm && props.otherDeckBpm > 0) {
-      const targetPitch = ((props.otherDeckBpm - bpm) / bpm) * 100
-      setPitch(Number(targetPitch.toFixed(2)))
     }
   }
 
@@ -264,14 +239,6 @@ export function DeckPanel(props: DeckPanelProps) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleSync}
-            title="Sync tempo with other deck"
-            className="rounded bg-sky-900/60 hover:bg-sky-800 px-2 py-0.5 text-[9px] font-black tracking-wider text-sky-200 border border-sky-600/50"
-          >
-            SYNC
-          </button>
           <span
             className={`h-2.5 w-2.5 rounded-full transition-colors ${
               deck.playing ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)] animate-pulse' : 'bg-slate-700'
@@ -368,7 +335,9 @@ export function DeckPanel(props: DeckPanelProps) {
 
       {/* Main player + Pitch Fader + Transport */}
       <div className="flex min-h-0 items-stretch gap-2">
-        <div className="relative flex-1 h-[clamp(7.5rem,22vh,13.75rem)] min-h-[96px] overflow-hidden rounded-lg bg-black ring-1 ring-cyan-900/40">
+        {/* The video keeps 16:9 at any deck width; the block wrapper lets aspect-ratio set the height. */}
+        <div className="min-w-0 flex-1">
+          <div className="relative aspect-video max-h-[60vh] min-h-[7.5rem] w-full overflow-hidden rounded-lg bg-black ring-1 ring-cyan-900/40">
           {frameSrc ? (
             <iframe
               ref={deck.frameRef}
@@ -383,6 +352,7 @@ export function DeckPanel(props: DeckPanelProps) {
               drop or paste URL
             </div>
           )}
+        </div>
         </div>
 
         {/* Pitch Slider */}
@@ -594,15 +564,7 @@ export function DeckPanel(props: DeckPanelProps) {
       </div>
 
       {/* Effects Rack */}
-      <EffectsRack
-        slot={slot}
-        activeEffect={activeEffect}
-        onSelectEffect={setActiveEffect}
-        onToggleActive={() => setFxActive(!fxActive)}
-        isActive={fxActive}
-        params={fxParams}
-        onParamChange={(key, val) => setFxParams((p) => ({ ...p, [key]: val }))}
-      />
+      <EffectsRack />
     </div>
   )
 }

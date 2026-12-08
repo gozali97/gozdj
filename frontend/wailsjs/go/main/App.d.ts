@@ -3,7 +3,15 @@
 import {main} from '../models';
 import {yt} from '../models';
 
+export function ApplyPreset(arg1:string):Promise<main.EQState>;
+
 export function DeckURLs():Promise<Record<string, string>>;
+
+export function DeletePreset(arg1:string):Promise<main.EQState>;
+
+export function GetEQState():Promise<main.EQState>;
+
+export function GetFXState():Promise<main.FXView>;
 
 export function LoadQueue():Promise<Array<main.Track>>;
 
@@ -11,8 +19,22 @@ export function PlaylistItems(arg1:string):Promise<yt.Playlist>;
 
 export function QueueFile():Promise<string>;
 
+export function RenamePreset(arg1:string,arg2:string):Promise<main.EQState>;
+
+export function SavePreset(arg1:string):Promise<main.EQState>;
+
 export function SaveQueue(arg1:Array<main.Track>):Promise<string>;
 
 export function SearchAlternates(arg1:string):Promise<Array<main.SearchResultItem>>;
+
+export function SetBandGain(arg1:number,arg2:number):Promise<void>;
+
+export function SetEQEnabled(arg1:boolean):Promise<main.EQState>;
+
+export function SetFX(arg1:string,arg2:boolean,arg3:Record<string, number>):Promise<main.FXView>;
+
+export function SetPreamp(arg1:number):Promise<void>;
+
+export function SetVisualizerModel(arg1:string):Promise<main.EQState>;
 
 export function VideoMeta(arg1:string):Promise<yt.Meta>;

@@ -22,6 +22,8 @@ func main() {
 	if err := app.startBridge(); err != nil {
 		log.Fatalf("gozStudio: deck bridge: %v", err)
 	}
+	app.startAudio()
+	defer app.stopAudio()
 	defer app.stopBridge(app.ctx)
 
 	err := wails.Run(&options.App{
@@ -33,7 +35,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 7, G: 16, B: 29, A: 1}, // Deep Ocean Blue (#07101d)
 		OnStartup:        app.startup,
-		OnShutdown:       app.stopBridge,
+		OnShutdown:       app.shutdown,
 		Linux: &linux.Options{
 			ProgramName:      "gozStudio",
 			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,

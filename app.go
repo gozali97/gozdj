@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"djx/internal/bridge"
 	"djx/internal/db"
+	"djx/internal/eq"
 	"djx/internal/yt"
 )
 
@@ -39,6 +41,14 @@ type App struct {
 	yt     *yt.Client
 	bridge *bridge.Server
 	db     *db.Store
+
+	eq         eq.Engine
+	eqMu       sync.Mutex
+	eqSettings eq.Settings
+	eqDir      string
+	eqErr      string
+	eqCancel   context.CancelFunc
+	eqStop     sync.Once
 }
 
 // NewApp builds the backend.
@@ -52,6 +62,13 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.runAudio(ctx)
+}
+
+func (a *App) shutdown(ctx context.Context) {
+	a.stopAudio()
+	a.stopBridge(ctx)
+	_ = a.db.Close()
 }
 
 // VideoMeta resolves title, channel and thumbnail for one video.

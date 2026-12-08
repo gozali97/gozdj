@@ -2,15 +2,21 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { api } from '../wails'
 import type { Track } from '../lib/dj'
 import { makeTrack, parsePlaylistId, parseVideoId, parseClock, formatLongClock, watchUrl } from '../lib/dj'
-import type { DeckSlot } from '../lib/dj'
 
 export type PlaylistHandle = {
-  takeNext: () => Track | null
+  /** The track delta rows away from the one playing, or null at the end of the list. */
+  neighbor: (delta: 1 | -1, wrap: boolean) => Track | null
   items: () => Track[]
 }
 
 type PlaylistProps = {
-  onLoadToDeck: (slot: DeckSlot, track: Track) => void
+  /** Row id of the track on the deck, or null when the deck plays something outside the list. */
+  currentId: string | null
+  playing: boolean
+  repeat: boolean
+  onRepeatChange: (repeat: boolean) => void
+  /** Load the track and start it. */
+  onPlay: (track: Track) => void
 }
 
 const MIN_HEIGHT = 220
@@ -42,8 +48,15 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
   const listRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<{ startY: number; startHeight: number } | null>(null)
   const hydrated = useRef(false)
+  const [loaded, setLoaded] = useState(false)
+  const currentIdRef = useRef(props.currentId)
+  const lastIndexRef = useRef(0)
 
   itemsRef.current = items
+  currentIdRef.current = props.currentId
+  const currentIndex = items.findIndex((item) => item.id === props.currentId)
+  // Remembered so that removing the playing row still continues with the row that took its place.
+  if (currentIndex >= 0) lastIndexRef.current = currentIndex
 
   // Load playlist from SQLite on startup
   useEffect(() => {
@@ -55,31 +68,40 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
         if (Array.isArray(saved) && saved.length > 0) setItems(saved)
       })
       .catch(() => undefined)
+      .finally(() => setLoaded(true))
   }, [])
 
-  // Auto-sync entire playlist to SQLite whenever items change
+  // Auto-sync entire playlist to SQLite whenever items change.
+  // Never before the stored list has arrived: saving the empty start state would wipe it.
   useEffect(() => {
-    if (!hydrated.current) return
+    if (!loaded) return
     const timer = window.setTimeout(() => {
       void api.saveQueue(items).catch(() => undefined)
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [items])
+  }, [items, loaded])
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      takeNext: () => {
-        const current = itemsRef.current
-        if (current.length === 0) return null
-        const [head, ...rest] = current
-        setItems(rest)
-        return head
-      },
-      items: () => itemsRef.current,
-    }),
-    [],
-  )
+  const neighbor = useCallback((delta: 1 | -1, wrap: boolean): Track | null => {
+    const list = itemsRef.current
+    if (list.length === 0) return null
+    const index = list.findIndex((item) => item.id === currentIdRef.current)
+    let target: number
+    if (index >= 0) target = index + delta
+    else if (currentIdRef.current === null) target = delta > 0 ? 0 : list.length - 1
+    else target = delta > 0 ? lastIndexRef.current : lastIndexRef.current - 1
+    if (target < 0 || target >= list.length) {
+      if (!wrap) return null
+      target = (target + list.length) % list.length
+    }
+    return list[target]
+  }, [])
+
+  useImperativeHandle(ref, () => ({ neighbor, items: () => itemsRef.current }), [neighbor])
+
+  const step = (delta: 1 | -1) => {
+    const track = neighbor(delta, true)
+    if (track) props.onPlay(track)
+  }
 
   const addPlaylist = useCallback(
     async (raw: string) => {
@@ -263,7 +285,57 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
             <svg className="h-3.5 w-3.5 shrink-0 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 3v6M9 6l3-3 3 3M7 14h10M12 21v-6M9 18l3 3 3-3" />
             </svg>
-            Drag by grip onto Deck A (Sky) / Deck B (Teal)
+            Press ▶ on a row, or drag it onto the deck
+          </span>
+        </div>
+
+        <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => props.onPlay(items[0])}
+            title="Play the whole playlist from the first track"
+            className="rounded-lg bg-gradient-to-r from-sky-600 to-cyan-600 px-3 py-1 text-[11px] font-bold text-white shadow-md transition hover:from-sky-500 hover:to-cyan-500 disabled:opacity-40"
+          >
+            ▶ Play all
+          </button>
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => step(-1)}
+            title="Previous track"
+            aria-label="Previous track"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-300 transition hover:border-cyan-500 hover:text-cyan-200 disabled:opacity-40"
+          >
+            ⏮
+          </button>
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => step(1)}
+            title="Next track"
+            aria-label="Next track"
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-300 transition hover:border-cyan-500 hover:text-cyan-200 disabled:opacity-40"
+          >
+            ⏭
+          </button>
+          <button
+            type="button"
+            aria-pressed={props.repeat}
+            onClick={() => props.onRepeatChange(!props.repeat)}
+            title="When the last track ends, start again from the first"
+            className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+              props.repeat
+                ? 'border-cyan-300 bg-cyan-400 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.5)]'
+                : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-cyan-500 hover:text-cyan-200'
+            }`}
+          >
+            Repeat {props.repeat ? 'on' : 'off'}
+          </button>
+          <span className="text-[10px] text-slate-500">
+            {currentIndex >= 0
+              ? `Track ${currentIndex + 1} of ${items.length} · continues automatically`
+              : 'The next track starts automatically when one ends'}
           </span>
         </div>
 
@@ -307,7 +379,9 @@ export const Playlist = forwardRef<PlaylistHandle, PlaylistProps>(function Playl
                 onMove={move}
                 onRemove={remove}
                 onStart={setStart}
-                onLoadToDeck={props.onLoadToDeck}
+                current={item.id === props.currentId}
+                playing={props.playing}
+                onPlay={props.onPlay}
               />
             ))
           )}
@@ -341,19 +415,26 @@ function PlaylistRow(props: {
   onMove: (index: number, delta: number) => void
   onRemove: (index: number) => void
   onStart: (index: number, seconds: number) => void
-  onLoadToDeck: (slot: DeckSlot, track: Track) => void
+  current: boolean
+  playing: boolean
+  onPlay: (track: Track) => void
 }) {
   const { item, index } = props
   return (
     <li
       draggable
-      title="Drag onto Deck A or Deck B"
+      title="Drag onto the deck"
+      aria-current={props.current ? 'true' : undefined}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'copyMove'
         event.dataTransfer.setData('application/x-djx-track', JSON.stringify(item))
         event.dataTransfer.setData('text/uri-list', item.videoId ? watchUrl(item.videoId) : '')
       }}
-      className="flex cursor-grab gap-1.5 rounded-lg border border-cyan-950/80 bg-slate-950/90 p-1.5 text-slate-300 shadow-md ring-1 ring-cyan-500/10 active:cursor-grabbing sm:gap-2"
+      className={`flex cursor-grab gap-1.5 rounded-lg border p-1.5 text-slate-300 shadow-md active:cursor-grabbing sm:gap-2 ${
+        props.current
+          ? 'border-cyan-400 bg-cyan-950/50 ring-1 ring-cyan-400/40 shadow-[0_0_14px_rgba(34,211,238,0.25)]'
+          : 'border-cyan-950/80 bg-slate-950/90 ring-1 ring-cyan-500/10'
+      }`}
     >
       <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 text-cyan-600/70" aria-hidden>
         <svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor">
@@ -373,6 +454,11 @@ function PlaylistRow(props: {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start gap-1.5">
           <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-cyan-500/70 font-mono">{index + 1}.</span>
+          {props.current ? (
+            <span className="mt-0.5 shrink-0 rounded bg-cyan-400 px-1 text-[8px] font-black uppercase tracking-wider text-slate-950">
+              {props.playing ? 'Playing' : 'On deck'}
+            </span>
+          ) : null}
           <div className="min-w-0 flex-1">
             <p className="line-clamp-1 text-[11px] font-medium leading-tight text-slate-100 sm:text-xs lg:text-sm">{item.title}</p>
             {item.authorName ? <p className="truncate text-[10px] text-cyan-400/80">{item.authorName}</p> : null}
@@ -392,21 +478,12 @@ function PlaylistRow(props: {
       <div className="flex shrink-0 flex-col gap-0.5">
         <button
           type="button"
-          title="Load onto Deck A"
-          aria-label="Load onto Deck A"
-          onClick={() => props.onLoadToDeck('A', item)}
-          className="rounded border border-sky-600/80 bg-sky-950/60 px-1.5 text-[9px] font-bold text-sky-200 hover:bg-sky-900/80 hover:border-sky-400 transition"
+          title="Play this track; the playlist continues from here"
+          aria-label={`Play ${item.title}`}
+          onClick={() => props.onPlay(item)}
+          className="flex-1 rounded border border-sky-600/80 bg-sky-950/60 px-1.5 text-[10px] font-bold text-sky-200 hover:bg-sky-900/80 hover:border-sky-400 transition"
         >
-          A
-        </button>
-        <button
-          type="button"
-          title="Load onto Deck B"
-          aria-label="Load onto Deck B"
-          onClick={() => props.onLoadToDeck('B', item)}
-          className="rounded border border-teal-600/80 bg-teal-950/60 px-1.5 text-[9px] font-bold text-teal-200 hover:bg-teal-900/80 hover:border-teal-400 transition"
-        >
-          B
+          ▶
         </button>
         <button
           type="button"

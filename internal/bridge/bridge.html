@@ -151,7 +151,12 @@
       switch (message.cmd) {
         case 'load':
           if (!message.videoId) return;
-          player.cueVideoById({ videoId: message.videoId, startSeconds: message.start || 0 });
+          // cue only prepares the video; autoplay is what keeps a playlist running.
+          if (message.autoplay) {
+            player.loadVideoById({ videoId: message.videoId, startSeconds: message.start || 0 });
+          } else {
+            player.cueVideoById({ videoId: message.videoId, startSeconds: message.start || 0 });
+          }
           break;
         case 'play':
           player.playVideo();

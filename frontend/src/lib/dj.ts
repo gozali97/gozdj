@@ -146,6 +146,7 @@ export type BridgeCommand = {
   cmd: 'load' | 'play' | 'pause' | 'volume' | 'seek' | 'query' | 'ping' | 'rate'
   videoId?: string
   start?: number
+  autoplay?: boolean
   value?: number
   seconds?: number
   rate?: number

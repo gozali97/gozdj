@@ -59,10 +59,10 @@ export default function App() {
         <div className="flex items-center gap-2">
           {/* Quick VirtualDJ Mode Badges */}
           <div className="hidden md:flex items-center gap-1.5 text-[9px] font-mono text-cyan-300/80">
-            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">3-BAND EQ</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">10-BAND EQ</span>
             <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">HOT CUES</span>
             <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">BEAT LOOPS</span>
-            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">VDJ FX</span>
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/40">VISUALIZER</span>
           </div>
 
           <nav className="flex items-center overflow-hidden rounded-full border border-cyan-900/60 bg-slate-900/80 p-0.5">
@@ -105,7 +105,7 @@ export default function App() {
 
       <main className="min-h-0 flex-1 overflow-y-auto scroll-thin px-3 pb-3 pt-2 sm:px-4">
         {tab === 'desk' ? (
-          <Mixer deckUrls={deckUrls} />
+          <Mixer deckUrl={deckUrls.A} />
         ) : (
           <About queuePath={queuePath} deckUrls={deckUrls} />
         )}
@@ -132,25 +132,28 @@ function About(props: { queuePath: string; deckUrls: Record<'A' | 'B', string> }
           </div>
         </div>
         <p className="text-sm leading-relaxed text-slate-400">
-          Combines YouTube streaming with the full workflow of VirtualDJ: Tempo pitch slider, Sync, 3-Band Isolator EQ with Kill switches, 4 Hot Cue memory slots per deck, Beat Loops (1, 2, 4, 8, 16 beats), Turntable Brake stop, and 6 VirtualDJ DSP Effects.
+          One YouTube deck with a real 10-band equalizer, a live spectrum visualizer, a playlist that keeps playing, 4 Hot Cue memory slots, Beat Loops (1, 2, 4, 8, 16 beats), Turntable Brake stop and a soundboard.
         </p>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Card title="3-Band Isolator EQ & Gain">
-          Individual HI (10kHz+), MID (1kHz), and LOW (100Hz) frequency controls with dedicated <b>KILL</b> switches to drop basslines or acapellas cleanly during transitions.
+        <Card title="10-Band Equalizer & Preamp">
+          Real equalizer from 31 Hz to 16 kHz, ±12 dB per band, with a preamp, bypass switch, eight built-in presets and your own saved presets. Runs in PipeWire, so it shapes the YouTube audio itself.
         </Card>
-        <Card title="Pitch Slider & Beat Sync">
-          Adjust song tempo from -16% to +16% in 0.1% increments. Hit <b>SYNC</b> to automatically lock BPM with the other deck, or use <b>NUDGE +/-</b> for manual phase alignment.
+        <Card title="Spectrum Visualizer">
+          Live spectrum of what you hear, after the equalizer, in six models: Bars, Mirror, LED, Line, Circular and Pulse.
         </Card>
-        <Card title="4 Hot Cues per Deck">
+        <Card title="Continuous Playlist">
+          <b>Play all</b> runs the whole playlist: when a track ends the next one starts, and videos that cannot be embedded are skipped. Turn <b>Repeat</b> on to loop the list.
+        </Card>
+        <Card title="4 Hot Cues">
           Jump instantly to song drops, chorus, or intro cue points. Hover over an assigned cue to clear it anytime.
         </Card>
         <Card title="Auto Beat Loops & Slicer">
           Quantized seamless looping for 1, 2, 4, 8, or 16 beats. Reseeks automatically to create buildups and live remixes.
         </Card>
-        <Card title="VirtualDJ DSP Effects Unit">
-          6 VirtualDJ core effects: <b>Dual LP/HP Color Filter</b>, <b>Jet Flanger</b>, <b>Beat Echo</b>, <b>Club Reverb</b>, <b>Beat Grid Slicer</b>, and <b>Turntable Brake</b>.
+        <Card title="Effects Unit">
+          Five effects that act on the music itself and can be combined: <b>Filter</b> (LPF/HPF sweep), <b>Echo</b>, <b>Reverb</b>, <b>Flanger</b> and <b>Trans</b> gate. <b>Kill FX</b> switches them all off at once.
         </Card>
         <Card title="Turntable Motor Brake">
           Simulates turning off the vinyl motor with an authentic pitch spin-down deceleration.
@@ -167,7 +170,7 @@ function About(props: { queuePath: string; deckUrls: Record<'A' | 'B', string> }
           <li>
             <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-cyan-300">Esc</kbd> — close soundboard modal
           </li>
-          <li>Drag queue track onto Deck A / B to load</li>
+          <li>Drag a playlist track onto the deck to load it</li>
           <li>Rotate vinyl platter with mouse pointer to scratch</li>
         </ul>
       </div>

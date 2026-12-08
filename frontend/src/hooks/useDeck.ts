@@ -10,7 +10,7 @@ type DeckHandles = {
   duration: number
   playbackRate: number
   error: string | null
-  load: (videoId: string, startSeconds: number) => void
+  load: (videoId: string, startSeconds: number, autoplay?: boolean) => void
   play: () => void
   pause: () => void
   setVolume: (value: number) => void
@@ -23,7 +23,14 @@ type DeckHandles = {
  * Deck controller with VirtualDJ pitch/tempo control support.
  * Protected against spurious zero resets from YouTube player buffer cycles.
  */
-export function useDeck(slot: DeckSlot, src: string): DeckHandles {
+export type DeckEvents = {
+  /** The video played to its end. */
+  onEnded?: () => void
+  /** The player refused the video; code is the YouTube error code, 0 for bridge failures. */
+  onError?: (code: number) => void
+}
+
+export function useDeck(slot: DeckSlot, src: string, events?: DeckEvents): DeckHandles {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -32,6 +39,9 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
   const [playbackRate, setPlaybackRateState] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const pendingRef = useRef<BridgeCommand[]>([])
+  const readyRef = useRef(false)
+  const eventsRef = useRef(events)
+  eventsRef.current = events
 
   // Tracking refs to eliminate backward glitches
   const lastTimeRef = useRef(0)
@@ -41,7 +51,8 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
   const send = useCallback((command: Omit<BridgeCommand, '__djxCmd'>) => {
     const payload: BridgeCommand = { __djxCmd: true, ...command }
     const frame = frameRef.current
-    if (!frame || !frame.contentWindow) {
+    // The bridge drops commands until its player exists, so hold them until it says ready.
+    if (!readyRef.current || !frame || !frame.contentWindow) {
       pendingRef.current.push(payload)
       return
     }
@@ -53,6 +64,7 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
       const data = event.data
       if (!data || data.__djx !== true || data.deck !== slot) return
       if (data.type === 'ready') {
+        readyRef.current = true
         setReady(true)
         const queued = pendingRef.current
         pendingRef.current = []
@@ -92,23 +104,25 @@ export function useDeck(slot: DeckSlot, src: string): DeckHandles {
       }
       if (data.type === 'state') {
         setPlaying(data.playing)
+        if (data.ended) eventsRef.current?.onEnded?.()
         return
       }
       if (data.type === 'error') {
         setError(data.message)
         setPlaying(false)
+        eventsRef.current?.onError?.(data.code)
       }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [slot])
 
-  const load = useCallback((videoId: string, startSeconds: number) => {
+  const load = useCallback((videoId: string, startSeconds: number, autoplay = false) => {
     setError(null)
     lastTimeRef.current = startSeconds
     setTime(startSeconds)
     userSeekingRef.current = false
-    send({ cmd: 'load', videoId, start: startSeconds })
+    send({ cmd: 'load', videoId, start: startSeconds, autoplay })
   }, [send])
 
   const play = useCallback(() => {
