@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	server, err := bridge.Start()
+	server, err := bridge.Start(nil)
 	if err != nil {
 		fmt.Println("start:", err)
 		os.Exit(1)

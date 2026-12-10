@@ -9,7 +9,7 @@ import (
 
 // startBridge brings up the loopback deck origin used by both player frames.
 func (a *App) startBridge() error {
-	server, err := bridge.Start()
+	server, err := bridge.Start(a.tiktok.Handler())
 	if err != nil {
 		return err
 	}

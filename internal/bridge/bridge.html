@@ -8,6 +8,15 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #host { position: absolute; inset: 0; }
   #host iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* TikTok posts play from a local download: TikTok's own embed refuses WebKitGTK. */
+  #media { position: absolute; inset: 0; width: 100%; height: 100%; background: #000;
+           object-fit: contain; display: none; z-index: 2; }
+  #media-status { position: absolute; inset: 0; z-index: 3; display: none; align-items: center;
+                  justify-content: center; padding: 16px; text-align: center; background: rgba(2, 6, 23, .82);
+                  color: #67e8f9; font: 11px/1.5 system-ui, sans-serif; letter-spacing: .12em; }
+  #media-status.failed { color: #f87171; letter-spacing: 0; }
+  body.tiktok #host { visibility: hidden; }
+  body.tiktok #media { display: block; }
   #boot { position: absolute; inset: 0; display: flex; align-items: center;
           justify-content: center; color: #38bdf8; font: 11px/1.4 system-ui, sans-serif;
           letter-spacing: .18em; text-transform: uppercase; }
@@ -20,6 +29,8 @@
 </head>
 <body>
 <div id="host"></div>
+<video id="media" playsinline preload="auto"></video>
+<div id="media-status"></div>
 <div id="boot">initialising deck</div>
 <div id="error-banner"></div>
 <script>
@@ -31,6 +42,15 @@
   var lastPlaying = false;
   var tickTimer = null;
   var apiRequested = false;
+  // 'youtube' or 'tiktok': which of the two players the commands go to.
+  var source = 'youtube';
+  var media = document.getElementById('media');
+  var mediaStatus = document.getElementById('media-status');
+  var volume = 0;
+  var rate = 1;
+  var loadToken = 0;
+  var wantPlay = false;
+  var pendingSeek = null;
 
   function post(type, payload) {
     var message = Object.assign({ __djx: true, deck: deck, type: type }, payload || {});
@@ -60,6 +80,16 @@
   }
 
   function reportTick() {
+    if (source === 'tiktok') {
+      var d = media.duration;
+      if (!media.src) return;
+      post('tick', {
+        time: Math.max(0, pendingSeek !== null ? pendingSeek : media.currentTime || 0),
+        duration: isFinite(d) && d > 0 ? d : 0,
+        rate: media.playbackRate || 1
+      });
+      return;
+    }
     if (!ready || !player || typeof player.getCurrentTime !== 'function') return;
     try {
       var time = player.getCurrentTime();
@@ -84,6 +114,8 @@
   }
 
   function onStateChange(event) {
+    // The stopped YouTube player still reports; it must not end or pause a TikTok track.
+    if (source !== 'youtube') return;
     var states = (window.YT && window.YT.PlayerState) || {};
     var playing = event.data === states.PLAYING;
     var ended = event.data === states.ENDED;
@@ -94,6 +126,96 @@
       post('state', { playing: false, ended: true });
     }
     reportTick();
+  }
+
+  function setPlaying(playing, ended) {
+    if (playing !== lastPlaying || ended) {
+      lastPlaying = playing;
+      post('state', { playing: playing, ended: !!ended });
+    }
+    reportTick();
+  }
+
+  function showStatus(text, failed) {
+    mediaStatus.textContent = text || '';
+    mediaStatus.className = failed ? 'failed' : '';
+    mediaStatus.style.display = text ? 'flex' : 'none';
+  }
+
+  ['playing', 'pause', 'ended', 'error'].forEach(function (name) {
+    media.addEventListener(name, function () {
+      if (source !== 'tiktok' || !media.src) return;
+      if (name === 'playing') setPlaying(true, false);
+      else if (name === 'pause' && !media.ended) setPlaying(false, false);
+      else if (name === 'ended') setPlaying(false, true);
+      else if (name === 'error') {
+        var message = 'Video TikTok ini tidak bisa diputar (format tidak didukung).';
+        showStatus(message, true);
+        setPlaying(false, false);
+        post('error', { code: 1002, message: message });
+      }
+    });
+  });
+  media.addEventListener('loadedmetadata', function () {
+    if (pendingSeek !== null) {
+      try { media.currentTime = pendingSeek; } catch (err) {}
+      pendingSeek = null;
+    }
+  });
+
+  function stopYouTube() {
+    try { if (player && typeof player.stopVideo === 'function') player.stopVideo(); } catch (err) {}
+  }
+
+  function leaveTikTok() {
+    if (source !== 'tiktok') return;
+    source = 'youtube';
+    loadToken++;
+    wantPlay = false;
+    pendingSeek = null;
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+    showStatus('');
+    document.body.classList.remove('tiktok');
+    lastPlaying = false;
+  }
+
+  function loadTikTok(id, start, autoplay) {
+    var token = ++loadToken;
+    stopYouTube();
+    source = 'tiktok';
+    document.body.classList.add('tiktok');
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+    lastPlaying = false;
+    post('state', { playing: false, ended: false });
+    wantPlay = !!autoplay;
+    pendingSeek = Math.max(0, start || 0);
+    showStatus('mengunduh video tiktok…');
+    fetch('/media/tiktok/' + id + '/prepare', { cache: 'no-store' })
+      .then(function (response) { return response.json(); })
+      .then(function (answer) {
+        if (token !== loadToken) return;
+        if (!answer || !answer.ok) {
+          var message = (answer && answer.error) || 'Video TikTok tidak bisa diunduh.';
+          showStatus(message, true);
+          post('error', { code: 1001, message: message });
+          return;
+        }
+        showStatus('');
+        media.src = '/media/tiktok/' + id + '.mp4';
+        media.volume = volume;
+        media.playbackRate = rate;
+        if (wantPlay) media.play().catch(function () {});
+      })
+      .catch(function () {
+        if (token !== loadToken) return;
+        var message = 'Video TikTok tidak bisa diunduh: gozStudio backend tidak menjawab.';
+        showStatus(message, true);
+        post('error', { code: 1001, message: message });
+      });
   }
 
   function buildPlayer() {
@@ -124,6 +246,7 @@
         },
         onStateChange: onStateChange,
         onError: function (event) {
+          if (source !== 'youtube') return;
           post('error', { code: event.data, message: describeError(event.data) });
         }
       }
@@ -141,13 +264,63 @@
     script.onerror = function () {
       post('error', { code: 0, message: 'Could not reach youtube.com for the player script.' });
       bootLabel('player unavailable');
+      // TikTok downloads still play without YouTube.
+      ready = true;
+      post('ready', {});
+      startTicking();
     };
     document.head.appendChild(script);
   }
 
+  function applyTikTok(message) {
+    switch (message.cmd) {
+      case 'play':
+        wantPlay = true;
+        if (media.src) media.play().catch(function () {});
+        break;
+      case 'pause':
+        wantPlay = false;
+        media.pause();
+        break;
+      case 'seek':
+        var seconds = Math.max(0, message.seconds || 0);
+        if (media.readyState >= 1) media.currentTime = seconds;
+        else pendingSeek = seconds;
+        reportTick();
+        break;
+      case 'query':
+        reportTick();
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
+
   function applyCommand(message) {
-    if (!ready || !player) return;
+    if (!ready) return;
     try {
+      // Volume and rate are kept for whichever player comes next.
+      if (message.cmd === 'volume') volume = Math.max(0, Math.min(1, message.value));
+      if (message.cmd === 'rate' && typeof message.rate === 'number') rate = Math.max(0.25, Math.min(2, message.rate));
+      media.volume = volume;
+      media.playbackRate = rate;
+
+      if (message.cmd === 'ping') {
+        post('ready', {});
+        return;
+      }
+      if (message.cmd === 'load') {
+        var tiktok = /^tiktok:(\d{15,22})$/.exec(message.videoId || '');
+        if (tiktok) {
+          loadTikTok(tiktok[1], message.start || 0, !!message.autoplay);
+          return;
+        }
+        leaveTikTok();
+      } else if (source === 'tiktok' && applyTikTok(message)) {
+        return;
+      }
+      if (!player) return;
       switch (message.cmd) {
         case 'load':
           if (!message.videoId) return;

@@ -167,6 +167,7 @@ export namespace main {
 	    authorName: string;
 	    thumbnailUrl: string;
 	    startSeconds: number;
+	    folder: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Track(source);
@@ -180,6 +181,32 @@ export namespace main {
 	        this.authorName = source["authorName"];
 	        this.thumbnailUrl = source["thumbnailUrl"];
 	        this.startSeconds = source["startSeconds"];
+	        this.folder = source["folder"];
+	    }
+	}
+
+}
+
+export namespace tiktok {
+	
+	export class Meta {
+	    videoId: string;
+	    title: string;
+	    authorName: string;
+	    thumbnailUrl: string;
+	    duration: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Meta(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.videoId = source["videoId"];
+	        this.title = source["title"];
+	        this.authorName = source["authorName"];
+	        this.thumbnailUrl = source["thumbnailUrl"];
+	        this.duration = source["duration"];
 	    }
 	}
 

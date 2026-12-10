@@ -29,7 +29,8 @@ type Server struct {
 }
 
 // Start binds to a free loopback port and returns the server.
-func Start() (*Server, error) {
+// media, when not nil, answers everything under /media/ on the same origin as the deck page.
+func Start(media http.Handler) (*Server, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("loopback listen: %w", err)
@@ -37,6 +38,9 @@ func Start() (*Server, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/deck/", serveDeck)
+	if media != nil {
+		mux.Handle("/media/", media)
+	}
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)

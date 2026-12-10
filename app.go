@@ -10,10 +10,12 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"djx/internal/bridge"
 	"djx/internal/db"
 	"djx/internal/eq"
+	"djx/internal/tiktok"
 	"djx/internal/yt"
 )
 
@@ -25,6 +27,7 @@ type Track struct {
 	AuthorName   string  `json:"authorName"`
 	ThumbnailURL string  `json:"thumbnailUrl"`
 	StartSeconds float64 `json:"startSeconds"`
+	Folder       string  `json:"folder"`
 }
 
 // SearchResultItem represents one search match for alternate uploads
@@ -39,6 +42,7 @@ type SearchResultItem struct {
 type App struct {
 	ctx    context.Context
 	yt     *yt.Client
+	tiktok *tiktok.Client
 	bridge *bridge.Server
 	db     *db.Store
 
@@ -57,7 +61,7 @@ func NewApp() *App {
 	if err != nil {
 		log.Printf("sqlite open failed: %v", err)
 	}
-	return &App{yt: yt.New(), db: store}
+	return &App{yt: yt.New(), tiktok: tiktok.New(tiktok.DefaultDir()), db: store}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -77,6 +81,24 @@ func (a *App) VideoMeta(rawURL string) (*yt.Meta, error) {
 		return nil, errors.New("url too long")
 	}
 	return a.yt.OEmbed(rawURL)
+}
+
+// TikTokMeta resolves a TikTok link, short link or embed code to the post's details,
+// then starts downloading the video so it is ready when the deck plays it.
+func (a *App) TikTokMeta(raw string) (*tiktok.Meta, error) {
+	if len(raw) > 4096 {
+		return nil, errors.New("url too long")
+	}
+	meta, err := a.tiktok.Resolve(context.Background(), raw)
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		_, _ = a.tiktok.Fetch(ctx, strings.TrimPrefix(meta.VideoID, tiktok.Prefix))
+	}()
+	return meta, nil
 }
 
 // PlaylistItems resolves every playable entry of a public playlist.
@@ -150,6 +172,7 @@ func (a *App) LoadQueue() ([]Track, error) {
 			AuthorName:   r.AuthorName,
 			ThumbnailURL: r.ThumbnailURL,
 			StartSeconds: r.StartSeconds,
+			Folder:       r.Folder,
 		}
 	}
 	return out, nil
@@ -166,6 +189,9 @@ func (a *App) SaveQueue(items []Track) (string, error) {
 
 	records := make([]db.TrackRecord, len(items))
 	for i, item := range items {
+		if len(item.Folder) > 200 {
+			return "", errors.New("folder name too long")
+		}
 		records[i] = db.TrackRecord{
 			ID:           item.ID,
 			VideoID:      item.VideoID,
@@ -173,6 +199,7 @@ func (a *App) SaveQueue(items []Track) (string, error) {
 			AuthorName:   item.AuthorName,
 			ThumbnailURL: item.ThumbnailURL,
 			StartSeconds: item.StartSeconds,
+			Folder:       item.Folder,
 			Position:     i,
 		}
 	}

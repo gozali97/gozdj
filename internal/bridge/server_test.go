@@ -10,7 +10,7 @@ import (
 )
 
 func TestBridgeServesDeckPages(t *testing.T) {
-	server, err := Start()
+	server, err := Start(nil)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}

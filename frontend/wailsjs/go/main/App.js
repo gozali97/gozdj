@@ -70,6 +70,10 @@ export function SetVisualizerModel(arg1) {
   return window['go']['main']['App']['SetVisualizerModel'](arg1);
 }
 
+export function TikTokMeta(arg1) {
+  return window['go']['main']['App']['TikTokMeta'](arg1);
+}
+
 export function VideoMeta(arg1) {
   return window['go']['main']['App']['VideoMeta'](arg1);
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +19,7 @@ type TrackRecord struct {
 	AuthorName   string  `json:"authorName"`
 	ThumbnailURL string  `json:"thumbnailUrl"`
 	StartSeconds float64 `json:"startSeconds"`
+	Folder       string  `json:"folder"`
 	Position     int     `json:"position"`
 	CreatedAt    int64   `json:"createdAt"`
 }
@@ -65,6 +67,11 @@ func Open() (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("init sqlite schema: %w", err)
 	}
+	// Databases made before folders existed lack the column; on newer ones it is already there.
+	if _, err := db.Exec(`ALTER TABLE playlist ADD COLUMN folder TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		_ = db.Close()
+		return nil, fmt.Errorf("add folder column: %w", err)
+	}
 
 	return &Store{db: db, path: dbPath}, nil
 }
@@ -87,7 +94,7 @@ func (s *Store) GetAll() ([]TrackRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	rows, err := s.db.Query(`SELECT id, video_id, title, author_name, thumbnail_url, start_seconds, position, created_at FROM playlist ORDER BY position ASC, created_at ASC`)
+	rows, err := s.db.Query(`SELECT id, video_id, title, author_name, thumbnail_url, start_seconds, folder, position, created_at FROM playlist ORDER BY position ASC, created_at ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +104,7 @@ func (s *Store) GetAll() ([]TrackRecord, error) {
 	for rows.Next() {
 		var r TrackRecord
 		var author, thumb sql.NullString
-		if err := rows.Scan(&r.ID, &r.VideoID, &r.Title, &author, &thumb, &r.StartSeconds, &r.Position, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.VideoID, &r.Title, &author, &thumb, &r.StartSeconds, &r.Folder, &r.Position, &r.CreatedAt); err != nil {
 			return nil, err
 		}
 		r.AuthorName = author.String
@@ -127,7 +134,7 @@ func (s *Store) ReplaceAll(tracks []TrackRecord) error {
 		return err
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO playlist (id, video_id, title, author_name, thumbnail_url, start_seconds, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO playlist (id, video_id, title, author_name, thumbnail_url, start_seconds, folder, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -143,7 +150,7 @@ func (s *Store) ReplaceAll(tracks []TrackRecord) error {
 		if createdAt == 0 {
 			createdAt = now
 		}
-		if _, err := stmt.Exec(id, t.VideoID, t.Title, t.AuthorName, t.ThumbnailURL, t.StartSeconds, i, createdAt); err != nil {
+		if _, err := stmt.Exec(id, t.VideoID, t.Title, t.AuthorName, t.ThumbnailURL, t.StartSeconds, t.Folder, i, createdAt); err != nil {
 			return err
 		}
 	}
@@ -161,16 +168,17 @@ func (s *Store) UpsertTrack(t TrackRecord) error {
 		t.CreatedAt = now
 	}
 	query := `
-	INSERT INTO playlist (id, video_id, title, author_name, thumbnail_url, start_seconds, position, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO playlist (id, video_id, title, author_name, thumbnail_url, start_seconds, folder, position, created_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(id) DO UPDATE SET
 		title = excluded.title,
 		author_name = excluded.author_name,
 		thumbnail_url = excluded.thumbnail_url,
 		start_seconds = excluded.start_seconds,
+		folder = excluded.folder,
 		position = excluded.position;
 	`
-	_, err := s.db.Exec(query, t.ID, t.VideoID, t.Title, t.AuthorName, t.ThumbnailURL, t.StartSeconds, t.Position, t.CreatedAt)
+	_, err := s.db.Exec(query, t.ID, t.VideoID, t.Title, t.AuthorName, t.ThumbnailURL, t.StartSeconds, t.Folder, t.Position, t.CreatedAt)
 	return err
 }
 
