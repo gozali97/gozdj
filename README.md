@@ -17,3 +17,16 @@ to this in your browser, and you can call your Go code from devtools.
 ## Building
 
 To build a redistributable, production mode package, use `wails build`.
+
+## Windows
+
+Run `.\build-windows.ps1` (PowerShell). It produces:
+
+- `build\bin\gozStudio.exe` — the app itself (portable)
+- `build\bin\gozStudio-amd64-installer.exe` — installer with Start Menu / desktop shortcuts and an uninstaller
+
+Notes for Windows:
+
+- Playlist and settings are stored in `%APPDATA%\gozStudio`.
+- The equalizer, effects rack and spectrum visualizer run on Linux through PipeWire. On Windows they run as a Web Audio graph inside the player frames: `internal/eq/web.js` is injected into every WebView2 frame (including the cross-origin YouTube embed) and routes the `<video>` through the same chain. The injection reaches WebView2 through Wails internals, so it is pinned to Wails v2.12; check the equalizer after upgrading Wails.
+- TikTok links need `yt-dlp`: `winget install yt-dlp.yt-dlp`, or put `yt-dlp.exe` next to `gozStudio.exe`.

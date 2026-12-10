@@ -138,7 +138,7 @@ function About(props: { queuePath: string; deckUrls: Record<'A' | 'B', string> }
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Card title="10-Band Equalizer & Preamp">
-          Real equalizer from 31 Hz to 16 kHz, ±12 dB per band, with a preamp, bypass switch, eight built-in presets and your own saved presets. Runs in PipeWire, so it shapes the YouTube audio itself.
+          Real equalizer from 31 Hz to 16 kHz, ±12 dB per band, with a preamp, bypass switch, eight built-in presets and your own saved presets. Runs on the deck audio itself (PipeWire on Linux, Web Audio inside the player on Windows), so it shapes the YouTube sound directly.
         </Card>
         <Card title="Spectrum Visualizer">
           Live spectrum of what you hear, after the equalizer, in six models: Bars, Mirror, LED, Line, Circular and Pulse.

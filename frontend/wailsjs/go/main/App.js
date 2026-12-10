@@ -6,6 +6,10 @@ export function ApplyPreset(arg1) {
   return window['go']['main']['App']['ApplyPreset'](arg1);
 }
 
+export function DSPParams() {
+  return window['go']['main']['App']['DSPParams']();
+}
+
 export function DeckURLs() {
   return window['go']['main']['App']['DeckURLs']();
 }

@@ -83,6 +83,9 @@ func spectrumBars(samples []float64) []float64 {
 // RunSpectrum records the EQ output and calls emit with bar levels at 30 fps until ctx ends.
 // While paused() is true (window minimised) nothing is recorded.
 func RunSpectrum(ctx context.Context, paused func() bool, emit func([]float64)) {
+	if !Supported {
+		return
+	}
 	for ctx.Err() == nil {
 		if idx, err := outputStreamIndex(); err == nil && !paused() {
 			cmd := exec.CommandContext(ctx, "parec", "--monitor-stream="+idx,

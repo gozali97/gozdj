@@ -7,7 +7,7 @@ const fmtHz = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : `${hz}`)
 
 /**
  * Visualizer and 10-band equalizer for everything gozStudio plays.
- * The audio is processed by PipeWire outside the page; this panel only sets gains and draws the spectrum.
+ * The audio is processed outside this page (PipeWire on Linux, the player frames on Windows); this panel only sets gains and draws the spectrum.
  */
 export function SoundPanel() {
   const [state, setState] = useState<EQState | null>(null)

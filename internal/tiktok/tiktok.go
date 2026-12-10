@@ -123,11 +123,16 @@ func DefaultDir() string {
 }
 
 func (c *Client) tool() (string, error) {
-	path, err := exec.LookPath(c.Tool)
-	if err != nil {
-		return "", errors.New("TikTok needs yt-dlp: install it with `sudo apt install yt-dlp` or `pipx install yt-dlp`")
+	if path, err := exec.LookPath(c.Tool); err == nil {
+		return path, nil
 	}
-	return path, nil
+	// A copy shipped next to the app binary also counts.
+	if exe, err := os.Executable(); err == nil {
+		if path, err := exec.LookPath(filepath.Join(filepath.Dir(exe), c.Tool)); err == nil {
+			return path, nil
+		}
+	}
+	return "", errors.New(installHint)
 }
 
 // run executes yt-dlp and returns stdout; stderr's last line becomes the error.
@@ -140,6 +145,7 @@ func (c *Client) run(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, tool, append([]string{"--no-warnings", "--no-playlist", "--no-progress"}, args...)...)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+	hideWindow(cmd)
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return nil, errors.New("TikTok took too long to answer")

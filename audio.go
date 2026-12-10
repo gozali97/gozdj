@@ -62,7 +62,31 @@ func (a *App) startAudio() {
 	if err := a.eq.SetFX(a.eqSettings.FX); err != nil {
 		a.eqErr = err.Error()
 	}
-	os.Setenv("PULSE_SINK", eq.SinkName)
+	if eq.Supported {
+		os.Setenv("PULSE_SINK", eq.SinkName)
+	}
+}
+
+// startWebAudio puts the Web Audio equalizer into the webview, where there is no PipeWire.
+func (a *App) startWebAudio(ctx context.Context) {
+	if a.web == nil {
+		return
+	}
+	a.web.Emit = func(p eq.Params) { runtime.EventsEmit(ctx, "dsp:params", p) }
+	if err := injectFrameScript(ctx, eq.WebScript); err != nil {
+		a.eqMu.Lock()
+		a.eqErr = "equalizer tidak bisa dipasang ke webview: " + err.Error()
+		a.eqMu.Unlock()
+		runtime.EventsEmit(ctx, "eq:changed")
+	}
+}
+
+// DSPParams gives the in-webview equalizer its current settings when a page loads.
+func (a *App) DSPParams() eq.Params {
+	if a.web == nil {
+		return eq.Params{}
+	}
+	return a.web.Params()
 }
 
 // runAudio starts the background workers that need the Wails context.

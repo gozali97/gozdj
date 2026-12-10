@@ -46,7 +46,8 @@ type App struct {
 	bridge *bridge.Server
 	db     *db.Store
 
-	eq         eq.Engine
+	eq         eq.Backend
+	web        *eq.WebEngine // set when the equalizer runs in the webview (Windows)
 	eqMu       sync.Mutex
 	eqSettings eq.Settings
 	eqDir      string
@@ -61,11 +62,19 @@ func NewApp() *App {
 	if err != nil {
 		log.Printf("sqlite open failed: %v", err)
 	}
-	return &App{yt: yt.New(), tiktok: tiktok.New(tiktok.DefaultDir()), db: store}
+	a := &App{yt: yt.New(), tiktok: tiktok.New(tiktok.DefaultDir()), db: store}
+	if eq.Supported {
+		a.eq = &eq.Engine{}
+	} else {
+		a.web = &eq.WebEngine{}
+		a.eq = a.web
+	}
+	return a
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.startWebAudio(ctx)
 	a.runAudio(ctx)
 }
 

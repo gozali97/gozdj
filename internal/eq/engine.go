@@ -185,6 +185,9 @@ type Engine struct {
 func (e *Engine) Start(confPath string, preamp float64, gains [NumBands]float64, onExit func(error)) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if !Supported {
+		return errors.New("equalizer, efek dan visualizer hanya tersedia di Linux (PipeWire); di Windows audio diputar langsung ke perangkat default")
+	}
 	for _, tool := range []string{"pipewire", "pw-cli", "pactl", "parec"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			return fmt.Errorf("perintah %q tidak ditemukan; equalizer butuh PipeWire dan pipewire-pulse", tool)
@@ -212,7 +215,7 @@ func (e *Engine) Start(confPath string, preamp float64, gains [NumBands]float64,
 	cmd := exec.Command("pipewire", "-c", confPath)
 	cmd.Stderr = &stderr
 	// The sink must not outlive the app.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
+	bindToParent(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("gagal menjalankan pipewire: %w", err)
 	}
@@ -337,6 +340,9 @@ func (e *Engine) RouteOwnStreams() {
 
 // Watch keeps this app's new streams routed into the EQ until ctx ends.
 func (e *Engine) Watch(ctx context.Context) {
+	if !Supported {
+		return
+	}
 	for ctx.Err() == nil {
 		e.RouteOwnStreams()
 		cmd := exec.CommandContext(ctx, "pactl", "subscribe")

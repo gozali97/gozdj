@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, onEvent, type FXView } from '../wails'
 
 /**
- * Effects unit. The effects run in PipeWire next to the equalizer, so they act on the deck audio itself.
+ * Effects unit. The effects run next to the equalizer (PipeWire on Linux, Web Audio on Windows), so they act on the deck audio itself.
  * Several effects can be on at once; the knobs shown belong to the selected one.
  */
 export function EffectsRack() {

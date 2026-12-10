@@ -126,8 +126,13 @@ export function onEvent<T>(
   void import("../wailsjs/runtime/runtime").then((runtime) => {
     if (!cancelled) off = runtime.EventsOn(name, handler);
   });
+  // On Windows the spectrum is measured inside the webview and arrives as a DOM event.
+  const local = (event: Event) => handler((event as CustomEvent<T>).detail);
+  const localName = name === "spectrum" ? "gozdsp:spectrum" : "";
+  if (localName) window.addEventListener(localName, local);
   return () => {
     cancelled = true;
     off?.();
+    if (localName) window.removeEventListener(localName, local);
   };
 }

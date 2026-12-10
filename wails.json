@@ -9,5 +9,12 @@
   "author": {
     "name": "Ahmad Gozali",
     "email": "ahmadmulti10@gmail.com"
+  },
+  "info": {
+    "companyName": "GozStudio",
+    "productName": "gozStudio",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2026 Ahmad Gozali",
+    "comments": "gozStudio — YouTube Deck Mixer"
   }
 }

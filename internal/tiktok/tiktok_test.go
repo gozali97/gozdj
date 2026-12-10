@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -71,6 +72,9 @@ func TestTitleOf(t *testing.T) {
 // fakeTool writes a script standing in for yt-dlp: -J prints metadata, -o writes a file.
 func fakeTool(t *testing.T) string {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake yt-dlp is a shell script")
+	}
 	script := `#!/bin/sh
 out=""
 while [ $# -gt 0 ]; do

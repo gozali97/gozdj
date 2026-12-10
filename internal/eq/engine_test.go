@@ -27,6 +27,9 @@ func TestFilterChainConf(t *testing.T) {
 }
 
 func TestDescendsFrom(t *testing.T) {
+	if !Supported {
+		t.Skip("reads /proc, Linux only")
+	}
 	self := os.Getpid()
 	if !descendsFrom(self, self) || !descendsFrom(self, os.Getppid()) {
 		t.Error("a process descends from itself and from its parent")
